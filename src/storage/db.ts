@@ -1,4 +1,5 @@
 import { type DBSchema, type IDBPDatabase, openDB } from "idb";
+import type { Hand, PlayedNote } from "../core/types.ts";
 
 export interface DeviceProfile {
   id: "default";
@@ -29,19 +30,62 @@ export const DEFAULT_SETTINGS: Settings = {
   noteNames: "none",
 };
 
-interface Schema extends DBSchema {
-  device: { key: string; value: DeviceProfile };
-  settings: { key: string; value: Settings };
+/** 1回の演奏の記録。ループでは1周ごと */
+export interface Attempt {
+  id: string;
+  pieceId: string;
+  startedAt: string;
+  context: "practice" | "exercise" | "final";
+  view: "score" | "notes";
+  speed: number;
+  hands: Hand[];
+  /** 演奏順の小節番号（0始まり、両端を含む）。曲全体なら null */
+  range: { fromMeasure: number; toMeasure: number } | null;
+  total: number;
+  noteScore: number;
+  timingScore: number;
+  hitRate: { R: number | null; L: number | null };
+  medianErrorMs: number;
+  measureMisses: Record<number, number>;
+  /** 最終課題と自己最高のときだけ残す */
+  played: PlayedNote[] | null;
+  /** 採点基準の版 */
+  rulesVersion: number;
 }
 
-let opening: Promise<IDBPDatabase<Schema>> | null = null;
+export interface Schema extends DBSchema {
+  device: { key: string; value: DeviceProfile };
+  settings: { key: string; value: Settings };
+  attempts: { key: string; value: Attempt; indexes: { pieceId: string; startedAt: string } };
+}
+export type Database = IDBPDatabase<Schema>;
 
-function db() {
-  opening ??= openDB<Schema>("piano-trainer", 1, {
-    upgrade(database) {
-      database.createObjectStore("device", { keyPath: "id" });
-      database.createObjectStore("settings", { keyPath: "id" });
+let opening: Promise<Database> | null = null;
+
+export function db(): Promise<Database> {
+  opening ??= openDB<Schema>("piano-trainer", 2, {
+    upgrade(database, from) {
+      if (from < 1) {
+        database.createObjectStore("device", { keyPath: "id" });
+        database.createObjectStore("settings", { keyPath: "id" });
+      }
+      if (from < 2) {
+        const attempts = database.createObjectStore("attempts", { keyPath: "id" });
+        attempts.createIndex("pieceId", "pieceId");
+        attempts.createIndex("startedAt", "startedAt");
+      }
     },
+    // 新しい版を開いた別のタブを待たせない
+    blocking(_current, _blocked, event) {
+      (event.target as IDBDatabase).close();
+      opening = null;
+    },
+    terminated() {
+      opening = null;
+    },
+  }).catch((error) => {
+    opening = null;
+    throw error;
   });
   return opening;
 }

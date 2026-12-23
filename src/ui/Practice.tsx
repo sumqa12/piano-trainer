@@ -7,12 +7,14 @@ import type { BeatView } from "../practice/view.ts";
 import type { WaitReport } from "../practice/waitMode.ts";
 import { type OpenedScore, openScore } from "../score/openScore.ts";
 import { ScoreRenderer } from "../score/scoreRenderer.ts";
+import { saveAttempt, toAttempt } from "../storage/attempts.ts";
 import type { Settings } from "../storage/db.ts";
 import { audio, hub, prepareSound, rangeOf, updateSettings, useDevice } from "./device.ts";
 import { LoopBar, type MeasureRange } from "./LoopBar.tsx";
 import { loadPiece } from "./pieces.ts";
+import { Result, type Saved } from "./Result.tsx";
 
-type Loaded = { title: string; score: OpenedScore };
+type Loaded = { pieceId: string; title: string; score: OpenedScore };
 
 export function Practice({ pieceId }: { pieceId: string }) {
   const [loaded, setLoaded] = useState<Loaded | "loading" | "missing" | "failed">("loading");
@@ -24,7 +26,9 @@ export function Practice({ pieceId }: { pieceId: string }) {
     const load = async () => {
       setLoaded("loading");
       const piece = await loadPiece(pieceId);
-      const next = piece ? { title: piece.title, score: await openScore(piece.musicXml) } : "missing";
+      const next = piece
+        ? { pieceId, title: piece.title, score: await openScore(piece.musicXml) }
+        : "missing";
       if (!left) setLoaded(next);
     };
     load().catch(() => !left && setLoaded("failed"));
@@ -54,18 +58,21 @@ const LOOP_LENGTH = 4;
 /** 間違えた音を画面に出しておく時間 */
 const WRONG_SHOWN_MS = 1200;
 
-function Player({ title, score }: Loaded) {
+const SPEED_LIMITS = [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5];
+
+function Player({ pieceId, title, score }: Loaded) {
   const kind = useDevice((s) => s.kind);
   const profile = useDevice((s) => s.profile);
   const settings = useDevice((s) => s.settings);
   const audioStatus = useDevice((s) => s.audioStatus);
   const { lowest, highest } = rangeOf({ kind, profile });
   const [session] = useState(() => new PracticeSession(score, audio, { lowest, highest }));
-  const { transport, options, loop, report } = session;
+  const { transport, options, loop, report, result, lapScore } = session;
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [measure, setMeasure] = useState(0);
   const [preparing, setPreparing] = useState(false);
   const [silent, setSilent] = useState(false);
+  const [saved, setSaved] = useState<Saved | null>(null);
   const lastLoop = useRef<MeasureRange | null>(null);
   const left = useRef(false);
   const view = useRef<BeatView | null>(null);
@@ -78,13 +85,43 @@ function Player({ title, score }: Loaded) {
   useEffect(() => {
     left.current = false;
     const stop = session.run();
-    const off = hub.onNote((e) => e.type === "on" && session.noteOn(e.midi, e.atMs));
+    const off = hub.onNote((e) => {
+      if (e.type === "on") session.noteOn(e.midi, e.velocity, e.atMs);
+      else session.noteOff(e.midi, e.atMs);
+    });
+    const offMark = session.onMark((mark) => {
+      if (mark) view.current?.mark(mark);
+      else view.current?.resetMarks([]);
+    });
     return () => {
       left.current = true;
       off();
+      offMark();
       stop();
     };
   }, [session]);
+  useEffect(
+    () =>
+      session.onTake((take) => {
+        // 小節の途中から採点したものと、何も弾かなかったものは残さない
+        if (!take.fromMeasureHead || take.played.length === 0) return;
+        const { hands } = session.options;
+        const attempt = toAttempt(take, {
+          pieceId,
+          context: "practice",
+          view: useDevice.getState().settings.view,
+          hands: hands === "both" ? ["R", "L"] : [hands],
+          measureCount: score.timeline.measures.length,
+        });
+        saveAttempt(attempt).then(
+          (best) => setSaved({ result: take, best }),
+          () => setSaved({ result: take, best: "failed" }),
+        );
+        // 端末の空きが減ったときに消されにくくする。断られても使える
+        void navigator.storage?.persist?.().catch(() => {});
+      }),
+    [session, pieceId, score],
+  );
   useEffect(() => {
     // E2Eで、画面の状態と時計を突き合わせるため
     if (import.meta.env.DEV) Object.assign(window, { practice: { session, transport, score, view } });
@@ -97,7 +134,7 @@ function Player({ title, score }: Loaded) {
       id = requestAnimationFrame(draw);
       const now = performance.now();
       const beat = transport.beatAt(now);
-      view.current?.frame(beat);
+      view.current?.frame(beat, session.takeAt(now));
       setMeasure(transport.measureIndexAt(beat));
       if (count.current) count.current.textContent = String(session.countAt(now) ?? "");
       const last = session.lastWrong;
@@ -141,6 +178,10 @@ function Player({ title, score }: Loaded) {
     session.configure(change);
     if (transport.active && session.needsPiano) void prepareSound(true).then((ready) => setSilent(!ready));
   };
+  const practiceLoop = (index: number) => {
+    changeLoop({ from: index, to: index });
+    void start(false);
+  };
   const toggle = () => (transport.active ? transport.pause() : start(false));
   const faster = () => transport.setSpeed(transport.speed + SPEED_STEP);
   const slower = () => transport.setSpeed(transport.speed - SPEED_STEP);
@@ -163,7 +204,7 @@ function Player({ title, score }: Loaded) {
       // 通常のフォーカス移動を妨げないよう、譜面を選んでいるときだけ
       if (target !== stage.current || e.shiftKey) return;
       switchView();
-    } else if (e.key === "Escape") transport.stop();
+    } else if (e.key === "Escape") session.stop();
     else if (target.closest("input:not([type=checkbox]), select, textarea")) return;
     else if (e.key === " ") {
       if (target.closest("button, a, input")) return;
@@ -202,13 +243,27 @@ function Player({ title, score }: Loaded) {
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Tabでの表示切り替えと、キー操作の受け口 */}
       <section className="stage" ref={stage} tabIndex={0} aria-label="譜面。Tabで楽譜とノーツを切り替え">
         {settings.view === "score" ? (
-          <ScoreView score={score} view={view} />
+          <ScoreView session={session} score={score} view={view} />
         ) : (
-          <NotesView score={score} view={view} noteNames={settings.noteNames} />
+          <NotesView session={session} score={score} view={view} noteNames={settings.noteNames} />
         )}
         <div className="count" ref={count} aria-hidden="true" />
         <div className="wrong" ref={wrong} data-testid="wrong" />
-        {report && <Report report={report} onLoop={(index) => changeLoop({ from: index, to: index })} />}
+        {lapScore !== null && (
+          <output className="lap" data-testid="lap">
+            {lapScore}点
+          </output>
+        )}
+        {report && <Report report={report} onLoop={practiceLoop} />}
+        {result && (
+          <Result
+            result={result}
+            saved={saved?.result === result ? saved : null}
+            onLoop={practiceLoop}
+            onRetry={() => start(false)}
+            onClose={() => session.stop()}
+          />
+        )}
       </section>
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: マウスで押したあと、キー操作の先を譜面へ戻すだけ */}
       <div
@@ -233,7 +288,7 @@ function Player({ title, score }: Loaded) {
           <button type="button" className="main" onClick={toggle} disabled={preparing}>
             {transport.active ? "一時停止" : "開始"}
           </button>
-          <button type="button" onClick={() => transport.stop()}>
+          <button type="button" onClick={() => session.stop()}>
             最初へ
           </button>
           <button type="button" onClick={() => start(true)} disabled={preparing || transport.active}>
@@ -295,6 +350,30 @@ function Player({ title, score }: Loaded) {
             <Check label="ループ" checked={loop !== null} onChange={toggleLoop} />
             {loop && <LoopInputs loop={loop} count={measures.length} onChange={changeLoop} />}
           </span>
+          {loop && options.mode === "flow" && (
+            <span className="row">
+              <Check
+                label="自動加速"
+                checked={options.speedUp}
+                onChange={(speedUp) => session.configure({ speedUp })}
+              />
+              {options.speedUp && (
+                <label className="row">
+                  上限
+                  <select
+                    value={options.speedLimit}
+                    onChange={(e) => session.configure({ speedLimit: Number(e.target.value) })}
+                  >
+                    {SPEED_LIMITS.map((limit) => (
+                      <option key={limit} value={limit}>
+                        {Math.round(limit * 100)}%
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </span>
+          )}
           <span className="row">
             <Check
               label="メトロノーム"
@@ -410,7 +489,19 @@ function Choice<T extends string>({
 
 type ViewRef = RefObject<BeatView | null>;
 
-function ScoreView({ score, view }: { score: OpenedScore; view: ViewRef }) {
+/** 作り直した表示に、今までの判定を描き直す。 */
+const restoreMarks = (session: PracticeSession, view: BeatView) =>
+  view.resetMarks(session.marksAt(performance.now()).marks);
+
+function ScoreView({
+  session,
+  score,
+  view,
+}: {
+  session: PracticeSession;
+  score: OpenedScore;
+  view: ViewRef;
+}) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current!;
@@ -420,6 +511,7 @@ function ScoreView({ score, view }: { score: OpenedScore; view: ViewRef }) {
       if (el.clientWidth === width) return;
       width = el.clientWidth;
       renderer.layout();
+      restoreMarks(session, renderer);
       view.current = renderer;
     });
     observer.observe(el);
@@ -427,15 +519,17 @@ function ScoreView({ score, view }: { score: OpenedScore; view: ViewRef }) {
       observer.disconnect();
       view.current = null;
     };
-  }, [score, view]);
+  }, [session, score, view]);
   return <div className="score" ref={box} data-testid="score" />;
 }
 
 function NotesView({
+  session,
   score,
   view,
   noteNames,
 }: {
+  session: PracticeSession;
   score: OpenedScore;
   view: ViewRef;
   noteNames: Settings["noteNames"];
@@ -450,6 +544,7 @@ function NotesView({
     const el = canvas.current!;
     const next = new NotesRenderer(el, score, { lowest, highest });
     renderer.current = next;
+    restoreMarks(session, next);
     view.current = next;
     const observer = new ResizeObserver(() => next.resize());
     observer.observe(el);
@@ -459,7 +554,7 @@ function NotesView({
       off();
       view.current = null;
     };
-  }, [score, view, lowest, highest]);
+  }, [session, score, view, lowest, highest]);
   useEffect(() => {
     if (renderer.current) renderer.current.noteNames = noteNames;
   });

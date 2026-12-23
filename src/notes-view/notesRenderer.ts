@@ -1,5 +1,6 @@
 import { type KeyBox, keyLayout } from "../core/keys.ts";
 import type { Beat, NoteEvent } from "../core/types.ts";
+import type { Mark } from "../practice/liveJudge.ts";
 import type { BeatView } from "../practice/view.ts";
 import type { LoadedScore } from "../score/readScore.ts";
 import type { Settings } from "../storage/db.ts";
@@ -27,7 +28,21 @@ const COLORS = {
   black: "#1d2430",
   edge: "#6b7480",
   pressed: "#2fbf71",
+  hit: "#2fbf71",
+  off: "#e0b400",
+  miss: "#ff6b5e",
 };
+/** 判定の言葉を鍵の上に出しておく時間 */
+const WORD_MS = 700;
+
+/** 色だけに頼らず、言葉でも示す */
+function looks({ kind, errorMs }: Mark): { color: string; word: string } {
+  if (kind === "perfect") return { color: COLORS.hit, word: "◎" };
+  if (kind === "miss") return { color: COLORS.miss, word: "✕" };
+  if (kind === "extra") return { color: COLORS.miss, word: "余" };
+  return { color: COLORS.off, word: errorMs < 0 ? "早" : "遅" };
+}
+const keyOf = (midi: number, beat: Beat) => `${midi}@${beat.toFixed(4)}`;
 
 /** 上から落ちるノーツと鍵盤をCanvasに描く。 */
 export class NotesRenderer implements BeatView {
@@ -42,6 +57,8 @@ export class NotesRenderer implements BeatView {
   private readonly lowest: number;
   private readonly stripes: CanvasPattern;
   private readonly pressed = new Set<number>();
+  private readonly judged = new Map<string, Mark>();
+  private words: { midi: number; color: string; word: string; atMs: number }[] = [];
   private width = 0;
   private height = 0;
   noteNames: Settings["noteNames"] = "none";
@@ -75,7 +92,19 @@ export class NotesRenderer implements BeatView {
     else this.pressed.delete(midi);
   }
 
-  frame(beat: Beat): void {
+  mark(mark: Mark): void {
+    if (mark.kind !== "extra") this.judged.set(keyOf(mark.midi, mark.beat), mark);
+    this.words = this.words.filter((w) => w.midi !== mark.midi);
+    this.words.push({ midi: mark.midi, ...looks(mark), atMs: performance.now() });
+  }
+
+  resetMarks(marks: readonly Mark[]): void {
+    this.judged.clear();
+    for (const mark of marks) if (mark.kind !== "extra") this.judged.set(keyOf(mark.midi, mark.beat), mark);
+    this.words = [];
+  }
+
+  frame(beat: Beat, take: number): void {
     const { ctx, width } = this;
     const line = this.height - Math.min(MAX_KEYBOARD_PX, this.height * 0.28);
     const yOf = (b: Beat) => line - (b - beat) * BEAT_PX;
@@ -91,12 +120,34 @@ export class NotesRenderer implements BeatView {
       if (note.onset > lastVisible) break;
       if (note.onset + note.duration < beat && note.onset < beat) continue;
       const key = this.keys.get(note.midi);
-      if (key) this.drawNote(note, key, yOf, line);
+      const mark = this.judged.get(keyOf(note.midi, note.onset));
+      if (key) this.drawNote(note, key, yOf, line, mark?.take === take ? mark : undefined);
       else outside.push(note);
     }
     for (const note of outside) this.drawOutside(note, Math.min(yOf(note.onset), line));
     this.drawChords(yOf, beat, lastVisible);
+    this.drawWords(line);
     this.drawKeyboard(line);
+  }
+
+  private drawWords(line: number): void {
+    const now = performance.now();
+    this.words = this.words.filter((w) => now - w.atMs < WORD_MS);
+    const unit = this.width / this.whites;
+    for (const { midi, color, word, atMs } of this.words) {
+      const key = this.keys.get(midi);
+      if (!key) continue;
+      const age = (now - atMs) / WORD_MS;
+      this.ctx.globalAlpha = 1 - age ** 3;
+      const x = (key.x + key.width / 2) * unit;
+      const y = line - 26 - age * 14;
+      this.ctx.fillStyle = COLORS.background;
+      this.ctx.beginPath();
+      this.ctx.arc(x, y, 17, 0, Math.PI * 2);
+      this.ctx.fill();
+      this.text(word, x, y, { color, size: 24, align: "center" });
+    }
+    this.ctx.globalAlpha = 1;
   }
 
   private drawGrid(line: number, yOf: (b: Beat) => number, from: Beat, to: Beat): void {
@@ -111,7 +162,7 @@ export class NotesRenderer implements BeatView {
     }
   }
 
-  private drawNote(note: NoteEvent, key: KeyBox, yOf: (b: Beat) => number, line: number): void {
+  private drawNote(note: NoteEvent, key: KeyBox, yOf: (b: Beat) => number, line: number, mark?: Mark): void {
     const { ctx } = this;
     const unit = this.width / this.whites;
     const inset = key.black ? 0 : unit * 0.1;
@@ -123,7 +174,7 @@ export class NotesRenderer implements BeatView {
     const top = yOf(note.onset) - full;
     if (bottom <= top) return;
 
-    ctx.fillStyle = COLORS[note.hand];
+    ctx.fillStyle = mark ? looks(mark).color : COLORS[note.hand];
     ctx.beginPath();
     ctx.roundRect(x, top, w, bottom - top, 4);
     ctx.fill();

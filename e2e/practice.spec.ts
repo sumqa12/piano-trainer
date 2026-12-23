@@ -169,7 +169,7 @@ test("2,000音の曲を、1フレームに収まる時間で描く", async ({ pa
       while (samples.length < 100) {
         await new Promise(requestAnimationFrame);
         const from = performance.now();
-        practice.view.current?.frame(practice.transport.beatAt(from));
+        practice.view.current?.frame(practice.transport.beatAt(from), practice.session.takeAt(from));
         samples.push(performance.now() - from);
       }
       return samples.sort((a, b) => a - b)[95]!;

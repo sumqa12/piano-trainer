@@ -220,6 +220,11 @@ export class Transport {
     if (this.active) this.emit("rate");
   }
 
+  /** 位置を変えずに、基準（anchor）を今の時刻へ取り直す。 */
+  rebaseNow(): void {
+    this.rebase(this.now());
+  }
+
   get holding(): HoldPoint | null {
     return this.hold;
   }

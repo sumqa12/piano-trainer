@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { bestScores } from "../storage/attempts.ts";
 import { connectSaved, disconnect, playOnScreen, rangeOf, useDevice } from "./device.ts";
 import { ErrorMessage } from "./Help.tsx";
 import { Keyboard } from "./Keyboard.tsx";
@@ -8,6 +10,9 @@ export function Home() {
   const { profile, kind, connection, error, audioStatus } = device;
   const { lowest, highest } = rangeOf(device);
   const virtual = kind === "virtual";
+  const [best, setBest] = useState<Awaited<ReturnType<typeof bestScores>>>(new Map());
+  // 読めなくても曲は選べるので、点を出さないだけにする
+  useEffect(() => void bestScores().then(setBest, () => {}), []);
   const savedDevice = profile && profile.port.id !== "virtual" ? profile : null;
 
   return (
@@ -76,6 +81,8 @@ export function Home() {
           {pieces.map((p) => (
             <li key={p.id}>
               <a href={`#/practice/${p.id}`}>{p.title}</a>
+              {best.has(p.id) &&
+                `　最高${best.get(p.id)!.total}点（速度${Math.round(best.get(p.id)!.speed * 100)}%）`}
             </li>
           ))}
         </ul>

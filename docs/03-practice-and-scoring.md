@@ -62,7 +62,7 @@ stateDiagram-v2
 
 ## 採点
 
-流すモードだけで行う。実装は `docs/reference/scoring.ts`、採点対象の作成は `clock.ts` の `toExpected`。
+流すモードだけで行う。演奏中の判定は `src/practice/liveJudge.ts`。演奏全体をまとめて採点する `src/core/scoring.ts` と同じ結果になることを、テストで突き合わせる。採点対象の作成は `clock.ts` の `expectedEvents`。
 
 1. 正解の音ごとに、前後150msの判定窓を置く。同じ鍵の次の音が近いときは、間隔の半分で窓を切る。
 2. 同じ高さの打鍵が窓に入れば正解。窓に入らない打鍵と、同じ窓への2回目の打鍵は余分な音。

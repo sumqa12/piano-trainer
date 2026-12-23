@@ -6,6 +6,7 @@ import { Home } from "./Home.tsx";
 import { Keyboard } from "./Keyboard.tsx";
 import { Practice } from "./Practice.tsx";
 import { usePath } from "./router.ts";
+import { SettingsPage } from "./SettingsPage.tsx";
 import { Setup } from "./Setup.tsx";
 
 // 色だけに頼らず、記号と言葉でも区別する
@@ -23,7 +24,10 @@ export function App() {
   return (
     <>
       <header>
-        <a href="#/">ホーム</a>
+        <nav>
+          <a href="#/">ホーム</a>
+          <a href="#/settings">設定</a>
+        </nav>
         <span className={`state ${connection}`} role="status">
           {STATES[connection]}
         </span>
@@ -36,6 +40,7 @@ export function App() {
 function Page({ path }: { path: string }) {
   if (path === "/") return <Home />;
   if (path === "/setup") return <Setup />;
+  if (path === "/settings") return <SettingsPage />;
   if (path === "/timing")
     return (
       <section>

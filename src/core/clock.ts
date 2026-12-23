@@ -25,25 +25,54 @@ export function msToBeat(tempos: TempoPoint[], ms: number, speed = 1): Beat {
   return 0;
 }
 
+/** 弾くべき1音。楽譜では複数の音符になることがある */
+export interface ExpectedEvent {
+  id: string;
+  /** 楽譜の要素。ユニゾンやタイでは複数 */
+  elementIds: string[];
+  midi: number;
+  beat: Beat;
+  duration: Beat;
+  graded: boolean;
+  hands: Hand[];
+  measureIndex: number;
+}
+
 /** 採点対象を作る。同時刻・同鍵（両手のユニゾンなど）は1音にまとめる。 */
-export function toExpected(tl: Timeline, hands: Hand[], speed = 1): (ExpectedNote & { hands: Hand[] })[] {
-  const merged = new Map<string, ExpectedNote & { hands: Hand[] }>();
+export function expectedEvents(tl: Timeline, hands: readonly Hand[]): ExpectedEvent[] {
+  const merged = new Map<string, ExpectedEvent>();
   for (const n of tl.notes) {
     if (!hands.includes(n.hand)) continue;
     const key = `${n.midi}@${n.onset.toFixed(4)}`;
     const same = merged.get(key);
     if (same) {
       same.graded ||= n.graded;
+      same.duration = Math.max(same.duration, n.duration);
+      same.elementIds.push(...n.elementIds);
       if (!same.hands.includes(n.hand)) same.hands.push(n.hand);
       continue;
     }
     merged.set(key, {
       id: n.id,
+      elementIds: [...n.elementIds],
       midi: n.midi,
-      onsetMs: beatToMs(tl.tempos, n.onset, speed),
+      beat: n.onset,
+      duration: n.duration,
       graded: n.graded,
       hands: [n.hand],
+      measureIndex: n.measureIndex,
     });
   }
-  return [...merged.values()].sort((a, b) => a.onsetMs - b.onsetMs);
+  return [...merged.values()].sort((a, b) => a.beat - b.beat);
+}
+
+/** 採点対象を、曲頭からのミリ秒で表したもの */
+export function toExpected(tl: Timeline, hands: Hand[], speed = 1): (ExpectedNote & { hands: Hand[] })[] {
+  return expectedEvents(tl, hands).map(({ id, midi, beat, graded, hands: by }) => ({
+    id,
+    midi,
+    onsetMs: beatToMs(tl.tempos, beat, speed),
+    graded,
+    hands: by,
+  }));
 }

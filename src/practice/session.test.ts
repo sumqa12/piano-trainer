@@ -95,7 +95,7 @@ function begin(): number {
   return ms;
 }
 const press = (...midis: number[]) => {
-  for (const midi of midis) session.noteOn(midi, performance.now());
+  for (const midi of midis) session.noteOn(midi, 80, performance.now());
 };
 
 describe("流すモード", () => {
@@ -168,7 +168,7 @@ describe("流すモード", () => {
     session.configure({ demo: true });
     const origin = begin();
     pass(950);
-    session.toggle();
+    session.transport.pause();
     pass(2000);
     expect(output.notes(origin).map((n) => n[0])).toEqual(["36", "60", "62"]);
   });

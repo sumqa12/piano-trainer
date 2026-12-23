@@ -1,6 +1,7 @@
 import type { MidiState } from "../midi/types.ts";
 import { useDevice } from "./device.ts";
 import { Home } from "./Home.tsx";
+import { Practice } from "./Practice.tsx";
 import { usePath } from "./router.ts";
 import { Setup } from "./Setup.tsx";
 
@@ -32,6 +33,8 @@ export function App() {
 function Page({ path }: { path: string }) {
   if (path === "/") return <Home />;
   if (path === "/setup") return <Setup />;
+  const pieceId = /^\/practice\/([a-z0-9-]+)$/.exec(path)?.[1];
+  if (pieceId) return <Practice key={pieceId} pieceId={pieceId} />;
   return (
     <>
       <h1>ページが見つかりません</h1>

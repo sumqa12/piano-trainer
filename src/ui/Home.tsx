@@ -1,6 +1,7 @@
 import { connectSaved, disconnect, playOnScreen, rangeOf, useDevice } from "./device.ts";
 import { ErrorMessage } from "./Help.tsx";
 import { Keyboard } from "./Keyboard.tsx";
+import { pieces } from "./pieces.ts";
 
 export function Home() {
   const device = useDevice();
@@ -63,6 +64,16 @@ export function Home() {
           )}
         </div>
         {(savedDevice || virtual) && <Keyboard lowest={lowest} highest={highest} playable={virtual} />}
+      </section>
+      <section>
+        <h2>曲</h2>
+        <ul>
+          {pieces.map((p) => (
+            <li key={p.id}>
+              <a href={`#/practice/${p.id}`}>{p.title}</a>
+            </li>
+          ))}
+        </ul>
       </section>
     </>
   );

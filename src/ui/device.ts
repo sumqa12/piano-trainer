@@ -7,9 +7,11 @@ import { MidiError, type MidiErrorCode, type MidiPort, type MidiState } from "..
 import { VIRTUAL_PORT, VirtualInput } from "../midi/virtualInput.ts";
 import { requestMidiAccess, WebMidiInput } from "../midi/webMidiInput.ts";
 import {
+  DEFAULT_SETTINGS,
   type DeviceProfile,
   loadProfile,
   loadSettings,
+  type Settings,
   saveSettings,
   saveProfile as storeProfile,
 } from "../storage/db.ts";
@@ -25,7 +27,7 @@ let detachPcKeyboard: (() => void) | null = null;
 interface DeviceState {
   ready: boolean;
   profile: DeviceProfile | null;
-  volume: number;
+  settings: Settings;
   connection: MidiState;
   /** 今の入力。null は未選択 */
   kind: "web" | "virtual" | null;
@@ -36,7 +38,7 @@ interface DeviceState {
 export const useDevice = create<DeviceState>(() => ({
   ready: false,
   profile: null,
-  volume: 80,
+  settings: DEFAULT_SETTINGS,
   connection: "disconnected",
   kind: null,
   error: null,
@@ -65,7 +67,7 @@ export const rangeOf = ({ kind, profile }: Pick<DeviceState, "kind" | "profile">
 export async function initDevice(): Promise<void> {
   const [profile, settings] = await Promise.all([loadProfile(), loadSettings()]);
   audio.setVolume(settings.volume);
-  set({ profile, volume: settings.volume, ready: true });
+  set({ profile, settings, ready: true });
   if (!profile) return;
   if (profile.port.id === VIRTUAL_PORT.id) return playOnScreen();
   // 開いただけで許可の確認が出ないよう、許可済みのときだけ自動でつなぐ
@@ -128,10 +130,11 @@ export async function loadPiano(): Promise<boolean> {
   }
 }
 
-export function setVolume(volume: number): void {
-  audio.setVolume(volume);
-  set({ volume });
-  void saveSettings({ id: "default", volume });
+export function updateSettings(change: Partial<Omit<Settings, "id">>): void {
+  const settings = { ...get().settings, ...change };
+  audio.setVolume(settings.volume);
+  set({ settings });
+  void saveSettings(settings);
 }
 
 export async function saveProfile(measured: {

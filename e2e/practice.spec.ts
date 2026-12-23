@@ -247,8 +247,10 @@ test("校正: クリックより40ms遅れて叩くと、その分だけ音を�
   const ms = Number(/\d+/.exec((await result.textContent())!)![0]);
   expect(Math.abs(ms - 40)).toBeLessThanOrEqual(5);
   await page.getByRole("button", { name: "保存して終える" }).click();
+  const link = page.getByRole("link", { name: "タイミングを合わせる" });
+  await expect(link).toBeVisible(); // ホームに戻るのは、保存が終わってから
   await page.reload();
-  await page.getByRole("link", { name: "タイミングを合わせる" }).click();
+  await link.click();
   await expect(page.getByText(`今の値は${ms}ミリ秒です`)).toBeVisible();
 });
 

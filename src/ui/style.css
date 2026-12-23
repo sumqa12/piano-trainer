@@ -1,0 +1,209 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f5f6f8, #16191e);
+  --card: light-dark(#ffffff, #20252c);
+  --ink: light-dark(#1d2430, #e8ebf0);
+  --sub: light-dark(#566173, #a6b0bf);
+  --line: light-dark(#d5dae2, #3a424e);
+  --accent: light-dark(#1f5fbf, #8ab4f8);
+  --on-accent: light-dark(#ffffff, #10203a);
+  --ok: light-dark(#1b7a43, #7fd6a1);
+  --bad: light-dark(#b3261e, #ffb4ab);
+  --pressed: #2f7de1;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px / 1.7 "Yu Gothic UI",
+    "Meiryo",
+    system-ui,
+    sans-serif;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+h1 {
+  margin: 0 0 16px;
+  font-size: 26px;
+}
+h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+p {
+  margin: 0 0 12px;
+}
+a {
+  color: var(--accent);
+}
+section {
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+button,
+.button {
+  padding: 8px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+button.main,
+.button.main {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+input[type="range"] {
+  width: 180px;
+  accent-color: var(--accent);
+}
+output {
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+label.row {
+  margin: 0;
+}
+.state.connected,
+.ok {
+  color: var(--ok);
+}
+.state.silent {
+  color: var(--bad);
+}
+.notice {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.notice.bad {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+/* 鍵盤の前から離れても読める大きさ */
+.task {
+  margin-bottom: 4px;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 16px;
+  padding: 0 0 0 1.4em;
+  color: var(--sub);
+}
+.steps li {
+  padding-right: 12px;
+}
+.steps .done {
+  color: var(--ok);
+}
+.steps [aria-current] {
+  color: var(--ink);
+  font-weight: 700;
+}
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 40px;
+  margin: 12px 0;
+}
+.values dt,
+.help dt {
+  color: var(--sub);
+}
+.values dd {
+  margin: 0;
+  font-size: 22px;
+}
+.help {
+  margin-top: 16px;
+}
+.help summary {
+  cursor: pointer;
+}
+.help dl > div {
+  display: grid;
+  grid-template-columns: 14em 1fr;
+  gap: 12px;
+  padding: 4px 0;
+}
+.help dd {
+  margin: 0;
+}
+
+.keyboard {
+  position: relative;
+  height: 130px;
+  margin-top: 20px;
+  user-select: none;
+}
+.keyboard.playable {
+  touch-action: none;
+  cursor: pointer;
+}
+.key {
+  position: absolute;
+  top: 0;
+  border: 1px solid #6b7480;
+  border-radius: 0 0 4px 4px;
+}
+.key.white {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  background: #fff;
+  color: #566173;
+  font-size: 11px;
+}
+.key.white span {
+  pointer-events: none;
+}
+.key.black {
+  z-index: 1;
+  height: 62%;
+  background: #1d2430;
+}
+.key.on {
+  background: var(--pressed);
+  color: #fff;
+}

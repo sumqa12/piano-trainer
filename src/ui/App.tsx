@@ -1,0 +1,41 @@
+import type { MidiState } from "../midi/types.ts";
+import { useDevice } from "./device.ts";
+import { Home } from "./Home.tsx";
+import { usePath } from "./router.ts";
+import { Setup } from "./Setup.tsx";
+
+// 色だけに頼らず、記号と言葉でも区別する
+const STATES: Record<MidiState, string> = {
+  connected: "● 接続中",
+  silent: "▲ 信号が途絶えています",
+  disconnected: "○ 未接続",
+};
+
+export function App() {
+  const path = usePath();
+  const ready = useDevice((s) => s.ready);
+  const connection = useDevice((s) => s.connection);
+
+  return (
+    <>
+      <header>
+        <a href="#/">ホーム</a>
+        <span className={`state ${connection}`} role="status">
+          {STATES[connection]}
+        </span>
+      </header>
+      <main>{ready && <Page path={path} />}</main>
+    </>
+  );
+}
+
+function Page({ path }: { path: string }) {
+  if (path === "/") return <Home />;
+  if (path === "/setup") return <Setup />;
+  return (
+    <>
+      <h1>ページが見つかりません</h1>
+      <a href="#/">ホームへ戻る</a>
+    </>
+  );
+}

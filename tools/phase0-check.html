@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>フェーズ0 実機の確認</title>
+<style>
+  :root { --ink: #1d2430; --sub: #566173; --line: #d5dae2; --bg: #f5f6f8; --card: #fff; --accent: #1f5fbf; --ok: #1b7a43; --bad: #b3261e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.7 "Yu Gothic UI", "Meiryo", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 20px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 0 0 8px; }
+  p { margin: 0 0 12px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; margin-top: 16px; }
+  button { font: inherit; padding: 8px 16px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; }
+  button.main { background: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #8ab4f8; outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .sub { color: var(--sub); font-size: 14px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  .task { font-size: 24px; font-weight: 700; margin: 4px 0; min-height: 41px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 20px; margin: 12px 0 0; }
+  dt { color: var(--sub); } dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .log { height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 3px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { position: sticky; top: 0; background: #eef1f5; }
+  fieldset { border: 0; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  legend { padding: 0; float: left; width: 100%; }
+  textarea { width: 100%; height: 300px; font: 14px/1.6 Consolas, "MS Gothic", monospace; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>フェーズ0 実機の確認</h1>
+  <p class="sub">上から順に進め、最後に結果をコピーしてClaudeに貼り付けてください。データはこのページの外へ送りません（ピアノ音源の取得だけ通信します）。</p>
+
+  <section>
+    <h2>1. MIDIをつなぐ</h2>
+    <p>JUNO-DS76の電源を入れてから押してください。許可を求められたら「許可」を選びます。</p>
+    <div class="row"><button class="main" id="connect">MIDIを開始</button><span id="midiStatus" role="status"></span></div>
+    <dl id="ports"></dl>
+  </section>
+
+  <section>
+    <h2>2. 指示どおりに弾く</h2>
+    <p class="task" id="task" aria-live="polite">先に「MIDIを開始」を押してください</p>
+    <div class="row"><button id="skip" disabled>この手順を飛ばす</button><button id="restart" disabled>最初からやり直す</button></div>
+    <dl id="measured"></dl>
+  </section>
+
+  <section>
+    <h2>3. アプリの音を聞く</h2>
+    <div class="row"><button class="main" id="piano">ピアノを鳴らす</button><button class="main" id="click">クリックを8回鳴らす</button><span id="audioStatus" role="status"></span></div>
+    <dl id="audio"></dl>
+    <div id="questions"></div>
+  </section>
+
+  <section>
+    <h2>4. 電源の切断を見分けられるか</h2>
+    <p>最後に、JUNO-DS76の音量を下げてから電源を切り、3秒待ってから入れ直してください。下の表示が変わるかを自動で記録します。</p>
+    <dl id="sensing"></dl>
+  </section>
+
+  <section>
+    <h2>5. 結果を渡す</h2>
+    <div class="row"><button class="main" id="copy">結果をコピー</button><span id="copyStatus" role="status"></span></div>
+    <textarea id="report" readonly aria-label="結果"></textarea>
+  </section>
+
+  <section>
+    <h2>受信した生データ</h2>
+    <p class="sub">新しい順に200件。FE（アクティブセンシング）とF8（クロック）は件数だけ数えます。</p>
+    <div class="log" tabindex="0" aria-label="受信した生データ"><table>
+      <thead><tr><th>時刻 (ms)</th><th>バイト</th><th>内容</th><th>ch</th><th>処理までの遅れ</th><th>ポート</th></tr></thead>
+      <tbody id="log"></tbody>
+    </table></div>
+  </section>
+</main>
+
+<script type="module">
+const SMPLR = "https://unpkg.com/smplr@1.3.0/dist/index.mjs";
+const $ = (id) => document.getElementById(id);
+const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const noteName = (m) => `${NAMES[m % 12]}${Math.floor(m / 12) - 1}（${m}）`;
+const hex = (data) => [...data].map((b) => b.toString(16).toUpperCase().padStart(2, "0")).join(" ");
+const quantile = (xs, q) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; };
+const ms = (v) => (v == null || Number.isNaN(v) ? "取得できず" : `${v.toFixed(1)}ms`);
+
+const STEPS = [
+  { key: "lowest", text: "一番左の鍵を弾く", on: "note" },
+  { key: "highest", text: "一番右の鍵を弾く", on: "note" },
+  { key: "soft", text: "真ん中あたりの鍵を、弱く弾く", on: "note" },
+  { key: "hard", text: "同じ鍵を、強く弾く", on: "note" },
+  { key: "pedal", text: "ペダルを踏んで離す（なければ飛ばす）", on: "pedal" },
+];
+const QUESTIONS = [
+  ["heardApp", "アプリのピアノとクリックが聞こえた"],
+  ["heardJuno", "JUNO-DS76を弾いた音が、アプリの音と同じスピーカーから聞こえた"],
+  ["noDouble", "JUNO-DS76を弾いた音は、二重に聞こえなかった"],
+];
+
+const S = {
+  access: null, midiError: null, ports: new Map(), step: -1, got: {}, answers: {},
+  noteOn: 0, noteOff8: 0, noteOff9: 0, pedalValues: new Set(), pedalDown: false, channels: new Set(), others: new Set(),
+  delays: [], lastOn: null, layered: 0, held: new Set(), clock: 0,
+  silences: [], piano: null, ctx: null, latency: {}, events: [],
+};
+
+function fill(dl, rows) {
+  dl.replaceChildren(...rows.flatMap(([k, v, cls]) => {
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = k; dd.textContent = v; if (cls) dd.className = cls;
+    return [dt, dd];
+  }));
+}
+
+/* ---------- MIDI ---------- */
+async function openPort(input) {
+  if (S.ports.get(input.id)?.opened) return;
+  const p = S.ports.get(input.id) ?? { name: input.name, maker: input.manufacturer, version: input.version, received: 0, fe: { count: 0, last: null, gaps: [], silent: false } };
+  S.ports.set(input.id, p);
+  p.opened = true; p.error = null;
+  input.onmidimessage = (e) => receive(p, e);
+  try { await input.open(); } catch (err) { p.opened = false; p.error = `${err.name}: ${err.message}`; }
+}
+
+async function connect() {
+  if (!navigator.requestMIDIAccess) {
+    S.midiError = "このブラウザはWeb MIDIに対応していません";
+    $("midiStatus").textContent = `${S.midiError}。ChromeかEdgeで開いてください。`; $("midiStatus").className = "bad";
+    return render();
+  }
+  $("connect").disabled = true; $("midiStatus").textContent = "許可を待っています";
+  try {
+    S.access = await navigator.requestMIDIAccess({ sysex: false });
+  } catch (err) {
+    S.midiError = `${err.name}: ${err.message}`;
+    $("connect").disabled = false; $("midiStatus").className = "bad";
+    $("midiStatus").textContent = "MIDIを開始できません。アドレス欄の左のアイコンからMIDIを許可し、もう一度押してください。";
+    return render();
+  }
+  S.midiError = null;
+  S.access.onstatechange = async (e) => {
+    if (e.port.type !== "input") return;
+    S.events.push(`${e.port.name}: ${e.port.state}`);
+    const known = S.ports.get(e.port.id);
+    if (e.port.state === "disconnected") { if (known) known.opened = false; S.held.clear(); S.pedalDown = false; }
+    else await openPort(e.port);
+    render();
+  };
+  for (const input of S.access.inputs.values()) await openPort(input);
+  $("midiStatus").className = S.ports.size ? "ok" : "bad";
+  $("midiStatus").textContent = S.ports.size ? "開始しました" : "MIDI入力がありません。Rubix22のUSB接続とドライバーを確認してください。";
+  setStep(0);
+}
+
+function receive(port, e) {
+  const now = performance.now(), d = e.data, status = d[0];
+  port.received++;
+  if (status === 0xfe) {
+    const fe = port.fe;
+    if (fe.last != null) {
+      const gap = e.timeStamp - fe.last;
+      if (gap < 1000) { fe.gaps.push(gap); if (fe.gaps.length > 400) fe.gaps.shift(); }
+      if (fe.silent) { S.silences.push(`${(gap / 1000).toFixed(1)}秒の途絶のあと再開`); fe.silent = false; }
+    }
+    fe.last = e.timeStamp; fe.count++;
+    return;
+  }
+  if (status === 0xf8) { S.clock++; return; }
+
+  const kind = status & 0xf0, ch = (status & 0x0f) + 1;
+  let text = "その他";
+  S.delays.push(now - e.timeStamp); if (S.delays.length > 1000) S.delays.shift();
+  if (kind === 0x90 && d[2] > 0) {
+    text = `打鍵 ${noteName(d[1])} 強さ${d[2]}`;
+    S.noteOn++; S.channels.add(ch); S.held.add(`${ch}:${d[1]}`);
+    // 同じ鍵が別チャンネルで続けて届くのは、JUNO-DSで音色を重ねているとき
+    const layered = S.lastOn && S.lastOn.midi === d[1] && S.lastOn.ch !== ch && e.timeStamp - S.lastOn.at < 20;
+    if (layered) S.layered++;
+    S.lastOn = { midi: d[1], ch, at: e.timeStamp };
+    if (!layered) advance("note", { midi: d[1], velocity: d[2] });
+  } else if (kind === 0x80 || kind === 0x90) {
+    text = `離鍵 ${noteName(d[1])}`;
+    if (kind === 0x80) S.noteOff8++; else S.noteOff9++;
+    S.held.delete(`${ch}:${d[1]}`);
+  } else if (kind === 0xb0 && d[1] === 64) {
+    text = `ペダル ${d[2]}`;
+    S.pedalValues.add(d[2]);
+    const down = d[2] >= 64;
+    if (S.pedalDown && !down) advance("pedal", true);
+    S.pedalDown = down;
+  } else {
+    if (kind === 0xb0) text = `コントロール ${d[1]} = ${d[2]}`;
+    S.others.add(kind === 0xb0 ? `CC${d[1]}` : hex(d.slice(0, 1)));
+  }
+
+  const tr = document.createElement("tr");
+  for (const v of [e.timeStamp.toFixed(1), hex(d), text, status < 0xf0 ? ch : "-", ms(now - e.timeStamp), port.name]) {
+    const td = document.createElement("td"); td.textContent = v; tr.append(td);
+  }
+  $("log").prepend(tr);
+  if ($("log").children.length > 200) $("log").lastChild.remove();
+}
+
+/* ---------- 手順 ---------- */
+function setStep(i) {
+  S.step = i;
+  $("task").textContent = i < STEPS.length ? `${i + 1}/${STEPS.length}　${STEPS[i].text}` : "終わりました。次の「アプリの音を聞く」へ進んでください";
+  $("skip").disabled = i >= STEPS.length; $("restart").disabled = false;
+  render();
+}
+function advance(type, value) {
+  const s = STEPS[S.step];
+  if (!s || s.on !== type) return;
+  S.got[s.key] = value; setStep(S.step + 1);
+}
+function rangeVerdict() {
+  const lo = S.got.lowest?.midi, hi = S.got.highest?.midi;
+  if (lo == null || hi == null) return ["未測定"];
+  if (lo === 28 && hi === 103) return ["想定どおり E1〜G7", "ok"];
+  const dl = lo - 28, dh = hi - 103;
+  if (dl !== dh) return [`幅が想定と違います（${hi - lo + 1}鍵）。端の鍵を弾いたか確かめ、やり直してください`, "bad"];
+  return [dl % 12 === 0 ? `全体が${dl / 12}オクターブずれています。JUNO-DS76のオクターブシフトを戻して、やり直してください`
+    : `全体が${dl}半音ずれています。JUNO-DS76のトランスポーズを戻して、やり直してください`, "bad"];
+}
+
+/* ---------- 音 ---------- */
+async function audio() {
+  S.ctx ??= new AudioContext({ latencyHint: "interactive" });
+  await S.ctx.resume();
+  return S.ctx;
+}
+async function playPiano() {
+  $("piano").disabled = true; $("audioStatus").className = ""; $("audioStatus").textContent = "音源を読み込んでいます";
+  try {
+    const ctx = await audio();
+    if (!S.piano) {
+      const { SplendidGrandPiano } = await import(SMPLR);
+      const piano = SplendidGrandPiano(ctx, { notesToLoad: { notes: [60, 64, 67, 72], velocityRange: [1, 127] } });
+      await piano.ready;
+      if (!piano.loadProgress.loaded) throw new Error("音源を1つも読み込めませんでした");
+      S.piano = piano;
+    }
+    const t = ctx.currentTime + 0.1;
+    [60, 64, 67, 72].forEach((note, i) => S.piano.start({ note, velocity: 90, time: t + i * 0.4, duration: 0.8 }));
+    S.pianoResult = "再生できた"; $("audioStatus").textContent = "ド・ミ・ソ・ドを鳴らしました";
+  } catch (err) {
+    S.pianoResult = `失敗（${err.message}）`; $("audioStatus").className = "bad";
+    $("audioStatus").textContent = `ピアノを鳴らせません。通信を確認してください（${err.message}）`;
+  }
+  $("piano").disabled = false; render();
+}
+async function playClick() {
+  const ctx = await audio(), t = ctx.currentTime + 0.1;
+  for (let i = 0; i < 8; i++) {
+    const osc = ctx.createOscillator(), gain = ctx.createGain(), at = t + i * 0.5;
+    osc.frequency.value = i % 4 ? 1000 : 1500;
+    gain.gain.setValueAtTime(0.4, at); gain.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
+    osc.connect(gain).connect(ctx.destination); osc.start(at); osc.stop(at + 0.06);
+  }
+  S.clickResult = "再生できた"; $("audioStatus").className = ""; $("audioStatus").textContent = "120BPMで8回鳴らしました"; render();
+}
+for (const [key, text] of QUESTIONS) {
+  const fs = document.createElement("fieldset"), lg = document.createElement("legend");
+  lg.textContent = text; fs.append(lg);
+  for (const v of ["はい", "いいえ"]) {
+    const label = document.createElement("label"), input = document.createElement("input");
+    input.type = "radio"; input.name = key; input.value = v;
+    input.onchange = () => { S.answers[key] = v; render(); };
+    label.append(input, ` ${v}`); fs.append(label);
+  }
+  $("questions").append(fs);
+}
+
+/* ---------- 表示と結果 ---------- */
+function measuredRows() {
+  const g = S.got, note = (n) => (n ? noteName(n.midi) : "未測定");
+  return [
+    ["左端 / 右端", `${note(g.lowest)} / ${note(g.highest)}`],
+    ["範囲の判定", ...rangeVerdict()],
+    ["弱く / 強く", `${g.soft?.velocity ?? "未測定"} / ${g.hard?.velocity ?? "未測定"}`, g.soft && g.hard ? (g.hard.velocity > g.soft.velocity ? "ok" : "bad") : ""],
+    ["ペダル", S.pedalValues.size ? `届いた値 ${[...S.pedalValues].sort((a, b) => a - b).slice(0, 20).join(", ")}（${S.pedalValues.size}種類）` : "届いていない"],
+    ["チャンネル", [...S.channels].sort((a, b) => a - b).join(", ") || "未測定"],
+    ["1打鍵で複数回届いた数", String(S.layered)],
+    ["打鍵 / 離鍵", `${S.noteOn} / ${S.noteOff8 + S.noteOff9}（8n: ${S.noteOff8}、9nの強さ0: ${S.noteOff9}）、押したまま ${S.held.size}`],
+    ["受信から処理まで", S.delays.length ? `中央値 ${ms(quantile(S.delays, 0.5))}、95%点 ${ms(quantile(S.delays, 0.95))}（${S.delays.length}件）` : "未測定"],
+  ];
+}
+function audioRows() {
+  const c = S.ctx, l = S.latency;
+  return [
+    ["ピアノ / クリック", `${S.pianoResult ?? "未実施"} / ${S.clickResult ?? "未実施"}`],
+    ["outputLatency", c ? ms(l.output) : "未測定"],
+    ["baseLatency", c ? ms(l.base) : "未測定"],
+    ["サンプルレート", c ? `${c.sampleRate}Hz` : "未測定"],
+    ["getOutputTimestamp", l.stamp ?? "未測定"],
+  ];
+}
+function sensingRows() {
+  const rows = [...S.ports.values()].map((p) => {
+    const f = p.fe;
+    if (!f.count) return [p.name, "FEは届いていない"];
+    return [p.name, `${f.silent ? "途絶中。" : "受信中。"}${f.count}回、間隔の中央値 ${f.gaps.length ? ms(quantile(f.gaps, 0.5)) : "計測中"}、最大 ${f.gaps.length ? ms(Math.max(...f.gaps)) : "計測中"}（1秒以上は途絶として別に記録）`, f.silent ? "bad" : "ok"];
+  });
+  rows.push(["途絶の記録", S.silences.join(" / ") || "なし"], ["接続の変化", S.events.slice(-10).join(" / ") || "なし"]);
+  return rows;
+}
+function portRows() {
+  return [...S.ports.values()].map((p) => [p.name, `${p.error ? `開けない（${p.error}）` : p.opened ? "開いた" : "切断"}、受信 ${p.received}件、製造元 ${p.maker || "不明"}、版 ${p.version || "不明"}`, p.error ? "bad" : p.received ? "ok" : ""]);
+}
+function render() {
+  const now = performance.now();
+  for (const p of S.ports.values()) if (p.fe.last != null && now - p.fe.last > 1000) p.fe.silent = true;
+  if (S.ctx) {
+    const st = S.ctx.getOutputTimestamp?.();
+    S.latency = {
+      output: S.ctx.outputLatency == null ? null : S.ctx.outputLatency * 1000, base: S.ctx.baseLatency * 1000,
+      stamp: st?.performanceTime ? `取得できた（音声時計との差 ${((S.ctx.currentTime - st.contextTime) * 1000).toFixed(1)}ms）` : "取得できず",
+    };
+  }
+  const blocks = [["MIDIポート", portRows(), $("ports")], ["鍵盤", measuredRows(), $("measured")], ["音", audioRows(), $("audio")], ["アクティブセンシング", sensingRows(), $("sensing")]];
+  for (const [, rows, dl] of blocks) fill(dl, rows);
+  const lines = ["# フェーズ0の結果", `ブラウザ: ${navigator.userAgent}`, `MIDIの開始: ${S.midiError ?? (S.access ? "できた" : "未実施")}`];
+  for (const [title, rows] of blocks) lines.push("", `## ${title}`, ...rows.map(([k, v]) => `- ${k}: ${v}`));
+  lines.push(`- その他の受信: ${[...S.others].join(", ") || "なし"}、F8 ${S.clock}回`, "", "## 耳で確かめたこと", ...QUESTIONS.map(([k, t]) => `- ${t}: ${S.answers[k] ?? "未回答"}`));
+  const report = lines.join("\n");
+  if ($("report").value !== report && document.activeElement !== $("report")) $("report").value = report;
+  S.report = report;
+}
+
+$("connect").onclick = connect;
+$("skip").onclick = () => setStep(S.step + 1);
+$("restart").onclick = () => { S.got = {}; setStep(0); };
+$("piano").onclick = playPiano;
+$("click").onclick = playClick;
+$("copy").onclick = async () => {
+  render();
+  try { await navigator.clipboard.writeText(S.report); $("copyStatus").textContent = "コピーしました"; }
+  catch { $("report").focus(); $("report").select(); $("copyStatus").textContent = "自動でコピーできません。選択された文字を Ctrl+C でコピーしてください"; }
+};
+render();
+setInterval(render, 250);
+</script>
+</body>
+</html>

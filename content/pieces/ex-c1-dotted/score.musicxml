@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+<work><work-title>付点とタイの歌</work-title></work>
+<part-list><score-part id="P1"><part-name print-object="no">Piano</part-name></score-part></part-list>
+<part id="P1">
+<measure number="1">
+<attributes><divisions>48</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>
+<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>88</per-minute></metronome></direction-type><staff>1</staff><sound tempo="88"/></direction>
+<note id="m1R1-1"><pitch><step>E</step><octave>4</octave></pitch><duration>72</duration><voice>1</voice><type>quarter</type><dot/><staff>1</staff></note>
+<note id="m1R1-2"><pitch><step>F</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><staff>1</staff></note>
+<note id="m1R1-3"><pitch><step>G</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><staff>1</staff></note>
+<note id="m1R1-4"><pitch><step>E</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><staff>1</staff></note>
+<backup><duration>192</duration></backup>
+<note id="m1L1-1"><pitch><step>C</step><octave>3</octave></pitch><duration>96</duration><voice>5</voice><type>half</type><staff>2</staff></note>
+<note id="m1L1-2"><pitch><step>G</step><octave>3</octave></pitch><duration>96</duration><voice>5</voice><type>half</type><staff>2</staff></note>
+</measure>
+<measure number="2">
+<note id="m2R1-1"><pitch><step>D</step><octave>4</octave></pitch><duration>72</duration><voice>1</voice><type>quarter</type><dot/><staff>1</staff></note>
+<note id="m2R1-2"><pitch><step>E</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><staff>1</staff></note>
+<note id="m2R1-3"><pitch><step>F</step><octave>4</octave></pitch><duration>96</duration><voice>1</voice><type>half</type><staff>1</staff></note>
+<backup><duration>192</duration></backup>
+<note id="m2L1-1"><pitch><step>B</step><octave>2</octave></pitch><duration>96</duration><voice>5</voice><type>half</type><staff>2</staff></note>
+<note id="m2L1-2"><pitch><step>G</step><octave>2</octave></pitch><duration>96</duration><voice>5</voice><type>half</type><staff>2</staff></note>
+</measure>
+<measure number="3">
+<note id="m3R1-1"><pitch><step>E</step><octave>4</octave></pitch><duration>72</duration><voice>1</voice><type>quarter</type><dot/><staff>1</staff></note>
+<note id="m3R1-2"><pitch><step>G</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><staff>1</staff></note>
+<note id="m3R1-3"><pitch><step>C</step><octave>5</octave></pitch><duration>96</duration><tie type="start"/><voice>1</voice><type>half</type><staff>1</staff><notations><tied type="start"/></notations></note>
+<backup><duration>192</duration></backup>
+<note id="m3L1-1"><pitch><step>C</step><octave>3</octave></pitch><duration>96</duration><voice>5</voice><type>half</type><staff>2</staff></note>
+<note id="m3L1-2"><pitch><step>E</step><octave>3</octave></pitch><duration>96</duration><voice>5</voice><type>half</type><staff>2</staff></note>
+</measure>
+<measure number="4">
+<note id="m4R1-1"><pitch><step>C</step><octave>5</octave></pitch><duration>48</duration><tie type="stop"/><voice>1</voice><type>quarter</type><staff>1</staff><notations><tied type="stop"/></notations></note>
+<note id="m4R1-2"><pitch><step>B</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><staff>1</staff></note>
+<note id="m4R1-3"><pitch><step>A</step><octave>4</octave></pitch><duration>96</duration><voice>1</voice><type>half</type><staff>1</staff></note>
+<backup><duration>192</duration></backup>
+<note id="m4L1-1"><pitch><step>F</step><octave>3</octave></pitch><duration>96</duration><voice>5</voice><type>half</type><staff>2</staff></note>
+<note id="m4L1-2"><pitch><step>F</step><octave>2</octave></pitch><duration>96</duration><voice>5</voice><type>half</type><staff>2</staff></note>
+</measure>
+<measure number="5">
+<note id="m5R1-1"><pitch><step>G</step><octave>4</octave></pitch><duration>72</duration><voice>1</voice><type>quarter</type><dot/><staff>1</staff></note>
+<note id="m5R1-2"><pitch><step>A</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><staff>1</staff></note>
+<note id="m5R1-3"><pitch><step>G</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><staff>1</staff></note>
+<note id="m5R1-4"><pitch><step>F</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><staff>1</staff></note>
+<backup><duration>192</duration></backup>
+<note id="m5L1-1"><pitch><step>E</step><octave>3</octave></pitch><duration>96</duration><voice>5</voice><type>half</type><staff>2</staff></note>
+<note id="m5L1-2"><pitch><step>D</step><octave>3</octave></pitch><duration>96</duration><voice>5</voice><type>half</type><staff>2</staff></note>
+</measure>
+<measure number="6">
+<note id="m6R1-1"><pitch><step>E</step><octave>4</octave></pitch><duration>144</duration><voice>1</voice><type>half</type><dot/><staff>1</staff></note>
+<note id="m6R1-2"><pitch><step>D</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><staff>1</staff><beam number="1">begin</beam></note>
+<note id="m6R1-3"><pitch><step>E</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><staff>1</staff><beam number="1">end</beam></note>
+<backup><duration>192</duration></backup>
+<note id="m6L1-1"><pitch><step>C</step><octave>3</octave></pitch><duration>144</duration><voice>5</voice><type>half</type><dot/><staff>2</staff></note>
+<note id="m6L1-2"><pitch><step>C</step><octave>3</octave></pitch><duration>48</duration><voice>5</voice><type>quarter</type><staff>2</staff></note>
+</measure>
+<measure number="7">
+<note id="m7R1-1"><pitch><step>F</step><octave>4</octave></pitch><duration>72</duration><voice>1</voice><type>quarter</type><dot/><staff>1</staff></note>
+<note id="m7R1-2"><pitch><step>E</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><staff>1</staff></note>
+<note id="m7R1-3"><pitch><step>D</step><octave>4</octave></pitch><duration>96</duration><tie type="start"/><voice>1</voice><type>half</type><staff>1</staff><notations><tied type="start"/></notations></note>
+<backup><duration>192</duration></backup>
+<note id="m7L1-1"><pitch><step>G</step><octave>2</octave></pitch><duration>96</duration><voice>5</voice><type>half</type><staff>2</staff></note>
+<note id="m7L1-2"><pitch><step>B</step><octave>2</octave></pitch><duration>96</duration><voice>5</voice><type>half</type><staff>2</staff></note>
+</measure>
+<measure number="8">
+<note id="m8R1-1"><pitch><step>D</step><octave>4</octave></pitch><duration>48</duration><tie type="stop"/><voice>1</voice><type>quarter</type><staff>1</staff><notations><tied type="stop"/></notations></note>
+<note id="m8R1-2"><pitch><step>C</step><octave>4</octave></pitch><duration>144</duration><voice>1</voice><type>half</type><dot/><staff>1</staff></note>
+<backup><duration>192</duration></backup>
+<note id="m8L1-1"><pitch><step>G</step><octave>2</octave></pitch><duration>48</duration><voice>5</voice><type>quarter</type><staff>2</staff></note>
+<note id="m8L1-2"><pitch><step>C</step><octave>3</octave></pitch><duration>144</duration><voice>5</voice><type>half</type><dot/><staff>2</staff></note>
+<barline location="right"><bar-style>light-heavy</bar-style></barline>
+</measure>
+</part>
+</score-partwise>

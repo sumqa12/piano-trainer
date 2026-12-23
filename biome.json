@@ -4,7 +4,7 @@
     "includes": [
       "**",
       "!docs",
-      "!content/index.json",
+      "!content/**/*.json",
       "!dist",
       "!tools",
       "!test-results",

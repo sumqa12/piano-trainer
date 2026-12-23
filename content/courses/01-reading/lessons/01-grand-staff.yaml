@@ -1,0 +1,61 @@
+id: c1-l1
+title: 大譜表の確認
+steps:
+  - type: explain
+    title: 2つの五線を1つに読む
+    body: |
+      ピアノの楽譜は、2つの五線を括弧でつないだ「大譜表」で書きます。上の段がト音記号で主に右手、下の段がヘ音記号で主に左手です。
+
+      2つの段の境目にあるのが、鍵盤の中央のド（C4）です。上の段では五線の下、下の段では五線の上に、短い線を1本足して書きます。譜例の2つの音は、同じ鍵です。
+    example:
+      score:
+        measures:
+          - { R: "C4/1", L: "r/1" }
+          - { R: "r/1", L: "C4/1" }
+  - type: explain
+    title: 目印の音を決めておく
+    body: |
+      音を1つずつ下から数えると、弾くのに間に合いません。目印になる音を覚え、そこからの近さで読みます。
+
+      ト音記号は、渦の中心が通る下から2番目の線がソ（G4）です。ヘ音記号は、2つの点にはさまれた下から4番目の線がファ（F3）です。どちらも、記号の形そのものが場所を教えてくれます。
+
+      もう1つ、ト音記号の下から3番目の間のド（C5）と、ヘ音記号の下から2番目の間のド（C3）も覚えておくと、どの音からも遠くなりません。
+    example:
+      tempo: 60
+      score:
+        measures:
+          - { R: "G4/2 C5", L: "F3/2 C3" }
+  - type: keyboard
+    intro: 目印の音です。考えずに弾けるか確かめます。
+    question: { kind: readNote, clef: treble, note: G4 }
+  - type: keyboard
+    question: { kind: readNote, clef: bass, note: F3 }
+  - type: keyboard
+    intro: 目印の音の、すぐ隣の音です。
+    question: { kind: readNote, clef: bass, note: E3 }
+  - type: explain
+    title: 拍子記号の読み方
+    body: |
+      拍子記号の下の数は、数える単位になる音符です。4なら四分音符、8なら八分音符を表します。上の数は、それが1小節にいくつ入るかを表します。
+
+      4/4拍子は四分音符4つ、3/4拍子は四分音符3つで1小節です。6/8拍子は八分音符6つですが、3つずつまとめて「大きな2拍」に数えます。
+
+      3/4拍子と6/8拍子は、1小節の長さは同じです。八分音符が2つずつつながっていれば3/4拍子、3つずつなら6/8拍子です。
+    example:
+      tempo: 96
+      click: true
+      score:
+        time: 3/4
+        measures:
+          - { R: "B4/8 B4 B4 B4 B4 B4", L: "G3/2." }
+          - { time: 6/8, R: "B4/8 B4 B4 B4 B4 B4", L: "G3/2." }
+  - type: exercise
+    piece: ex-c1-grand-staff
+    intro: 旋律が、右手から左手へ移ります。3小節目で、目を下の段へ移してください。
+    pass: { speed: 0.8, score: 70 }
+  - type: quiz
+    scope:
+      kinds: [readNote, timeSignature]
+      notes: { treble: [C4, G5], bass: [F2, C4] }
+    count: 3
+    pass: 2

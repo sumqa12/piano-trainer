@@ -11,3 +11,8 @@ export const NOTE_SHARE = 0.7;
 
 /** 自動加速: ループでこの点以上を続けて取ったら、速度を1段上げる */
 export const SPEED_UP = { score: 85, streak: 2 } as const;
+
+/** 最終課題・演奏の合格条件。hitRate は右手と左手のそれぞれに求める */
+export const FINAL_PLAY = { speed: 1, total: 80, hitRate: 0.75 } as const;
+/** 最終課題・理論の問題数と、合格に要る正解の数 */
+export const FINAL_THEORY = { count: 10, pass: 8 } as const;

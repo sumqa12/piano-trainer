@@ -57,7 +57,7 @@ export function toMusicXml(score: Score, { title, tempo }: { title: string; temp
     const length = measureTicks(time, measure.beats);
     const parts = [
       leftBarline(measure),
-      attributes(measure, index === 0, fifths, time),
+      attributes(measure, index === 0, fifths, time, score.hideTime),
       tempoMark(index === 0 ? (measure.tempo ?? tempo) : measure.tempo),
       ...measure.chords.map((c, i) =>
         c ? harmony(c, Math.round((length * i) / measure.chords.length)) : "",
@@ -140,9 +140,15 @@ function rightBarline({ repeat, ending }: ScoreMeasure, next: ScoreMeasure | und
   );
 }
 
-function attributes(measure: ScoreMeasure, first: boolean, fifths: number, time: TimeSignature): string {
+function attributes(
+  measure: ScoreMeasure,
+  first: boolean,
+  fifths: number,
+  time: TimeSignature,
+  hideTime = false,
+): string {
   const key = `<key><fifths>${fifths}</fifths></key>`;
-  const meter = `<time><beats>${time.beats}</beats><beat-type>${time.unit}</beat-type></time>`;
+  const meter = `<time${hideTime ? ' print-object="no"' : ""}><beats>${time.beats}</beats><beat-type>${time.unit}</beat-type></time>`;
   if (first) {
     return (
       `<attributes><divisions>${TICKS_PER_BEAT}</divisions>${key}${meter}<staves>2</staves>` +

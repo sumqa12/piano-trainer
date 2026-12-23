@@ -484,3 +484,152 @@ label.button:has(:focus-visible) {
 .reference {
   font-size: 15px;
 }
+
+.bad {
+  color: var(--bad);
+}
+.key[data-mark] {
+  background: #bcd7ff;
+  color: #1d2430;
+}
+.key.black[data-mark] {
+  background: #4b7fd1;
+}
+.key[data-mark]::after {
+  content: attr(data-mark);
+  position: absolute;
+  inset: auto 0 22px;
+  color: #10203a;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  pointer-events: none;
+}
+.key.black[data-mark]::after {
+  inset: auto 0 4px;
+  color: #fff;
+  font-size: 11px;
+  writing-mode: vertical-rl;
+}
+.key.sound {
+  background: #f0a63a;
+}
+.key.on {
+  background: var(--pressed);
+}
+.score.figure {
+  position: relative;
+  inset: auto;
+  min-height: 150px;
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+/* 譜例は速さを読む図ではない。拍子記号に重なるので出さない */
+.score.figure .tempo {
+  display: none;
+}
+.lesson-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-bottom: 16px;
+}
+.lesson-bar strong {
+  margin-right: auto;
+}
+main:has(.lesson.playing) {
+  max-width: none;
+  padding: 0;
+}
+.lesson.playing {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: calc(100dvh - 49px);
+}
+.lesson.playing .lesson-bar {
+  margin: 0;
+  padding: 6px 24px;
+}
+.lesson.playing .practice {
+  height: auto;
+  min-height: 0;
+}
+.lesson h1 {
+  font-size: 24px;
+}
+p.body {
+  max-width: 46em;
+  font-size: 18px;
+}
+.prompt {
+  font-size: 20px;
+  font-weight: 700;
+}
+.guide {
+  margin: 0 0 4px;
+}
+.counter {
+  color: var(--sub);
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+.option {
+  min-width: 8em;
+  padding: 12px 20px;
+  font-size: 20px;
+}
+.option[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.option:disabled {
+  opacity: 1;
+}
+.option.right {
+  border-color: var(--ok);
+  background: transparent;
+  color: var(--ok);
+  font-weight: 700;
+}
+.option.false {
+  border-color: var(--bad);
+  background: transparent;
+  color: var(--bad);
+}
+.feedback {
+  min-height: 72px;
+  margin-top: 12px;
+  font-size: 18px;
+}
+.feedback p {
+  margin-bottom: 4px;
+}
+.lessons li,
+.courses li {
+  margin-bottom: 8px;
+}
+.progress-state {
+  margin-left: 16px;
+  color: var(--sub);
+}
+.courses p {
+  margin: 0;
+  color: var(--sub);
+  font-size: 15px;
+}
+.finals dt {
+  font-weight: 700;
+}
+.finals dd {
+  margin: 0 0 20px;
+}
+.verdict {
+  font-size: 28px;
+}

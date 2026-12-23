@@ -1,0 +1,108 @@
+[
+  {
+    "id": "c1",
+    "title": "読譜とリズムの土台",
+    "summary": "大譜表と加線を読み、付点、タイ、シンコペーションを両手で弾き分ける",
+    "lessons": [
+      {
+        "id": "c1-l1",
+        "title": "大譜表の確認"
+      },
+      {
+        "id": "c1-l2",
+        "title": "加線と音域"
+      },
+      {
+        "id": "c1-l3",
+        "title": "付点とタイ"
+      },
+      {
+        "id": "c1-l4",
+        "title": "シンコペーション"
+      },
+      {
+        "id": "c1-l5",
+        "title": "初見の手順"
+      }
+    ],
+    "final": {
+      "piece": "ode-to-joy",
+      "scoreOnly": true,
+      "theory": {
+        "kinds": [
+          "readNote",
+          "noteValue",
+          "timeSignature",
+          "syncopation"
+        ],
+        "notes": {
+          "treble": [
+            "A3",
+            "C6"
+          ],
+          "bass": [
+            "C2",
+            "E4"
+          ]
+        }
+      }
+    },
+    "number": 1
+  },
+  {
+    "id": "c2",
+    "title": "長調と調号",
+    "summary": "長音階の仕組み、調号、五度圏、音程を学び、2声を弾き分ける",
+    "lessons": [],
+    "final": null,
+    "number": 2
+  },
+  {
+    "id": "c3",
+    "title": "三和音とコードネーム",
+    "summary": "メジャーとマイナー、転回形、分数コードを学び、メロディにコードを付ける",
+    "lessons": [],
+    "final": null,
+    "number": 3
+  },
+  {
+    "id": "c4",
+    "title": "コード進行と伴奏型",
+    "summary": "ダイアトニックコードと終止形、定番の進行を学び、伴奏と合わせる",
+    "lessons": [],
+    "final": null,
+    "number": 4
+  },
+  {
+    "id": "c5",
+    "title": "短調",
+    "summary": "3種の短音階と平行調、短調のV7を学び、速い音符と左右の受け渡しを練習する",
+    "lessons": [],
+    "final": null,
+    "number": 5
+  },
+  {
+    "id": "c6",
+    "title": "セブンスとポップスの響き",
+    "summary": "セブンス、sus4、add9、オンコードを学び、16ビートと内声の動きを練習する",
+    "lessons": [],
+    "final": null,
+    "number": 6
+  },
+  {
+    "id": "c7",
+    "title": "響きと形式",
+    "summary": "maj7の連結と三部形式を学び、左手の跳躍とペダルを練習する",
+    "lessons": [],
+    "final": null,
+    "number": 7
+  },
+  {
+    "id": "c8",
+    "title": "転調と分析",
+    "summary": "セカンダリードミナントと転調を学び、分散和音からコードを読み取る",
+    "lessons": [],
+    "final": null,
+    "number": 8
+  }
+]

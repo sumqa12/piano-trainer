@@ -1,0 +1,8 @@
+id: ode-to-joy
+title: 歓喜の歌
+kind: piece
+composer: { name: ベートーヴェン, died: 1827 }
+tempo: 108
+origin: public-domain
+source: 交響曲第9番（1824年）の主題の旋律。両手の編曲は、このアプリのために書いた
+license: MIT

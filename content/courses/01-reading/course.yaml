@@ -1,0 +1,16 @@
+id: c1
+title: 読譜とリズムの土台
+summary: 大譜表と加線を読み、付点、タイ、シンコペーションを両手で弾き分ける
+lessons:
+  - 01-grand-staff
+  - 02-ledger-lines
+  - 03-dots-and-ties
+  - 04-syncopation
+  - 05-sight-reading
+final:
+  piece: ode-to-joy
+  # 読譜が目的のコースなので、楽譜モードに限る
+  scoreOnly: true
+  theory:
+    kinds: [readNote, noteValue, timeSignature, syncopation]
+    notes: { treble: [A3, C6], bass: [C2, E4] }

@@ -1,0 +1,8 @@
+id: ex-c1-ledger
+title: 五線の外へ
+kind: exercise
+composer: { name: piano-trainer, died: null }
+tempo: 80
+origin: original
+source: このアプリのために書いた曲
+license: MIT

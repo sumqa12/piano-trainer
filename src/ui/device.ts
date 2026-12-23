@@ -15,6 +15,7 @@ import {
   saveSettings,
   saveProfile as storeProfile,
 } from "../storage/db.ts";
+import { initProgress } from "./progress.ts";
 
 /** 演奏の入力と音。Reactの外に置き、再描画の影響を受けない。 */
 export const hub = new MidiHub();
@@ -65,7 +66,7 @@ export const rangeOf = ({ kind, profile }: Pick<DeviceState, "kind" | "profile">
     : STANDARD_76;
 
 export async function initDevice(): Promise<void> {
-  const [profile, settings] = await Promise.all([loadProfile(), loadSettings()]);
+  const [profile, settings] = await Promise.all([loadProfile(), loadSettings(), initProgress()]);
   applyVolumes(settings);
   audio.setCalibration(profile?.audioCalibrationMs ?? 0);
   set({ profile, settings, ready: true });

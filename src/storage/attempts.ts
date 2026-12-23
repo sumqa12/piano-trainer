@@ -41,7 +41,7 @@ export const sameCondition = (a: Attempt, b: Attempt) =>
 
 /**
  * 記録を残し、同じ条件でのそれまでの最高点を返す（なければ null）。
- * 演奏の中身は場所を取るので、自己最高のものだけに残す。
+ * 演奏の中身は場所を取るので、最終課題と自己最高のものだけに残す。
  */
 export async function saveAttempt(attempt: Attempt): Promise<number | null> {
   const tx = (await db()).transaction("attempts", "readwrite");
@@ -50,10 +50,11 @@ export async function saveAttempt(attempt: Attempt): Promise<number | null> {
   );
   const best = rivals.length > 0 ? Math.max(...rivals.map((a) => a.total)) : null;
   const isBest = best === null || attempt.total > best;
-  if (isBest) {
+  const isFinal = attempt.context === "final";
+  if (isBest && !isFinal) {
     for (const old of rivals) if (old.played) await tx.store.put({ ...old, played: null });
   }
-  await tx.store.put(isBest ? attempt : { ...attempt, played: null });
+  await tx.store.put(isBest || isFinal ? attempt : { ...attempt, played: null });
   await tx.done;
   return best;
 }

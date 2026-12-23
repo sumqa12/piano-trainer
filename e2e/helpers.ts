@@ -7,6 +7,8 @@ interface TestWindow extends Window {
   fakePort: FakePort;
   fakeAccess: FakeAccess;
   soundsStarted: number;
+  /** メトロノームを鳴らした、音声時計の時刻 */
+  clicks: { context: AudioContext; when: number }[];
 }
 
 const fakeSource = stripTypeScriptTypes(
@@ -49,6 +51,12 @@ export async function openApp(page: Page): Promise<void> {
       window.soundsStarted++;
       return start.apply(this, args);
     };
+    window.clicks = [];
+    const click = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      window.clicks.push({ context: this.context, when });
+      return click.call(this, when);
+    };
   }`);
   await page.goto("/");
 }
@@ -67,6 +75,21 @@ export const plug = (page: Page) =>
   });
 export const soundsStarted = (page: Page) =>
   page.evaluate(() => (window as unknown as TestWindow).soundsStarted);
+
+/** メトロノームが聞こえる時刻から lateMs 遅れて、鍵を叩き続ける。 */
+export const tapWithClicks = (page: Page, lateMs: number) =>
+  page.evaluate((late) => {
+    const w = window as unknown as TestWindow;
+    let done = w.clicks.length;
+    setInterval(() => {
+      for (; done < w.clicks.length; done++) {
+        const { context, when } = w.clicks[done]!;
+        const { contextTime, performanceTime } = context.getOutputTimestamp();
+        const tapAt = performanceTime! + (when - contextTime!) * 1000 + late;
+        setTimeout(() => w.fakePort.sendAt(tapAt, 0x90, 60, 64), tapAt - performance.now());
+      }
+    }, 10);
+  }, lateMs);
 
 export const pressedKeys = (page: Page) => page.locator(".key.on");
 
@@ -93,6 +116,7 @@ export async function setUpDevice(page: Page): Promise<void> {
   await send(page, 0xb0, 64, 127);
   await expect(page.getByText("届いた", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "次へ" }).click();
-  await page.getByRole("button", { name: "保存して終える" }).click();
+  await page.getByRole("button", { name: "保存して次へ" }).click();
+  await page.getByRole("button", { name: "あとで" }).click();
   await expect(page.getByText("Rubix22（76鍵）")).toBeVisible();
 }

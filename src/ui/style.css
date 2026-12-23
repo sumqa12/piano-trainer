@@ -341,3 +341,58 @@ select {
   color: var(--ink);
   font: inherit;
 }
+
+.loop-bar {
+  position: relative;
+  height: 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.loop-range {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.controls input[type="number"] {
+  width: 4.5em;
+  padding: 6px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.wrong {
+  position: absolute;
+  right: 24px;
+  bottom: 16px;
+  color: #b3261e;
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.notes ~ .wrong {
+  bottom: calc(min(170px, 28%) + 16px);
+  color: #ffb4ab;
+}
+.report {
+  position: absolute;
+  inset: auto 24px 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 20px;
+}
+.report p {
+  margin: 0;
+}

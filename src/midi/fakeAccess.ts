@@ -20,10 +20,14 @@ export class FakePort extends EventTarget {
     return this;
   }
   send(...bytes: number[]) {
+    this.sendAt(performance.now(), ...bytes);
+  }
+  /** 実機と同じく、処理が遅れても届いた時刻は正確に付ける。 */
+  sendAt(atMs: number, ...bytes: number[]) {
     const event = new Event("midimessage");
     Object.defineProperties(event, {
       data: { value: Uint8Array.from(bytes) },
-      timeStamp: { value: performance.now() },
+      timeStamp: { value: atMs },
     });
     this.dispatchEvent(event);
   }

@@ -1,6 +1,9 @@
+import { STANDARD_76 } from "../midi/range.ts";
 import type { MidiState } from "../midi/types.ts";
+import { Calibrate } from "./Calibrate.tsx";
 import { useDevice } from "./device.ts";
 import { Home } from "./Home.tsx";
+import { Keyboard } from "./Keyboard.tsx";
 import { Practice } from "./Practice.tsx";
 import { usePath } from "./router.ts";
 import { Setup } from "./Setup.tsx";
@@ -33,6 +36,13 @@ export function App() {
 function Page({ path }: { path: string }) {
   if (path === "/") return <Home />;
   if (path === "/setup") return <Setup />;
+  if (path === "/timing")
+    return (
+      <section>
+        <Calibrate />
+        {useDevice.getState().kind === "virtual" && <Keyboard {...STANDARD_76} playable />}
+      </section>
+    );
   const pieceId = /^\/practice\/([a-z0-9-]+)$/.exec(path)?.[1];
   if (pieceId) return <Practice key={pieceId} pieceId={pieceId} />;
   return (

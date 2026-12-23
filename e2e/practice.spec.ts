@@ -1,11 +1,17 @@
 import { expect, type Page, test } from "@playwright/test";
+import type { PracticeSession } from "../src/practice/session.ts";
 import type { Transport } from "../src/practice/transport.ts";
 import type { BeatView } from "../src/practice/view.ts";
 import type { LoadedScore } from "../src/score/readScore.ts";
-import { openApp, plug, send, setUpDevice, unplug } from "./helpers.ts";
+import { openApp, plug, send, setUpDevice, soundsStarted, tapWithClicks, unplug } from "./helpers.ts";
 
 /** 開発サーバーのときだけ、練習画面が公開する */
-declare const practice: { transport: Transport; score: LoadedScore; view: { current: BeatView | null } };
+declare const practice: {
+  session: PracticeSession;
+  transport: Transport;
+  score: LoadedScore;
+  view: { current: BeatView | null };
+};
 
 async function openPiece(page: Page, id = "test-features") {
   await page.goto(`/#/practice/${id}`);
@@ -25,7 +31,7 @@ const state = (page: Page) => page.evaluate(() => practice.transport.state);
 /** カウントインを待たずに再生中にする */
 const playFrom = (page: Page, beat: number) =>
   page.evaluate((b) => {
-    practice.transport.play();
+    practice.transport.play({ countIn: 4 });
     practice.transport.seek(b);
   }, beat);
 
@@ -68,11 +74,20 @@ test("止めて速度と表示を変えても、同じ拍に留まる", async ({
 test("カウントインを数えてから、始まる", async ({ page }) => {
   await openApp(page);
   await openPiece(page);
-  await page.getByRole("button", { name: "速くする" }).click({ clickCount: 16 });
+  // すぐに変わる数字なので、のぞきに行かず、変化をすべて記録する
+  await page.locator(".count").evaluate((el) => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      if (el.textContent !== seen.at(-1)) seen.push(el.textContent ?? "");
+    }).observe(el, { childList: true });
+  });
   await page.getByRole("button", { name: "開始" }).click();
-  await expect(page.locator(".count")).toHaveText("4");
-  await expect(page.locator(".count")).toHaveText("1");
-  await expect(page.locator(".count")).toHaveText("");
+  await expect.poll(() => state(page)).toBe("playing");
+  // 1拍の弱起なので、その前の3拍を数える
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { seen: string[] }).seen))
+    .toEqual(["3", "2", "1", ""]);
   expect(await state(page)).toBe("playing");
   await page.locator(".stage").press("Escape");
   expect((await position(page)).beat).toBe(0);
@@ -161,4 +176,90 @@ test("2,000音の曲を、1フレームに収まる時間で描く", async ({ pa
     });
     expect(cost, name).toBeLessThan(8);
   }
+});
+
+test("待つモード: 正しい音を弾くまで止まり、間違えた音を示す", async ({ page }) => {
+  await openApp(page);
+  await setUpDevice(page);
+  await openPiece(page);
+  await page.getByRole("button", { name: "待つ" }).click();
+  await page.getByRole("button", { name: "右手" }).click();
+  await page.getByRole("checkbox", { name: "もう片方を鳴らす" }).uncheck();
+  await page.getByRole("button", { name: "開始" }).click();
+  await expect(page.getByText("弾くのを待っています")).toBeVisible();
+  expect((await position(page)).beat).toBe(0);
+
+  await send(page, 0x90, 61, 80);
+  await expect(page.getByTestId("wrong")).toHaveText("✕ C♯4");
+  expect(await state(page)).toBe("waiting");
+  await send(page, 0x90, 62, 80); // 弱起の最初の音 D4
+  expect(await state(page)).toBe("playing");
+  await expect.poll(() => state(page)).toBe("waiting");
+  expect((await position(page)).beat).toBeCloseTo(0.5, 6);
+  expect(await soundsStarted(page)).toBe(0);
+});
+
+test("お手本はアプリが弾き、自分の練習では弾いた音を鳴らさない", async ({ page }) => {
+  await openApp(page);
+  await setUpDevice(page);
+  await openPiece(page);
+  await page.getByRole("button", { name: "開始" }).click();
+  await expect.poll(() => state(page)).toBe("playing");
+  await send(page, 0x90, 62, 80);
+  await page.locator(".stage").press("Escape");
+  expect(await soundsStarted(page)).toBe(0);
+
+  await page.getByRole("button", { name: "お手本" }).click();
+  await expect.poll(() => soundsStarted(page)).toBeGreaterThan(3);
+  await page.getByRole("button", { name: "一時停止" }).click();
+  expect(await state(page)).toBe("paused");
+});
+
+test("小節バーの下をなぞるとループになり、Lキーで切り替わる", async ({ page }) => {
+  await openApp(page);
+  await openPiece(page);
+  const bar = (await page.getByTestId("loop-bar").boundingBox())!;
+  const at = (measure: number) => bar.x + ((measure - 0.5) / 13) * bar.width;
+  await page.mouse.move(at(3), bar.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(at(4), bar.y + 5, { steps: 4 });
+  await page.mouse.up();
+  const loop = () => page.evaluate(() => practice.session.loop);
+  expect(await loop()).toEqual({ from: 2, to: 3 });
+  await expect(page.getByTestId("measure")).toHaveText("3");
+
+  await page.locator(".stage").press("l");
+  expect(await loop()).toBeNull();
+  await page.locator(".stage").press("l");
+  expect(await loop()).toEqual({ from: 2, to: 3 });
+  await page.getByLabel("ループの最後の小節").fill("5");
+  expect(await loop()).toEqual({ from: 2, to: 4 });
+});
+
+test("校正: クリックより40ms遅れて叩くと、その分だけ音を早める値が保存される", async ({ page }) => {
+  await openApp(page);
+  await setUpDevice(page);
+  await page.getByRole("link", { name: "タイミングを合わせる" }).click();
+  await tapWithClicks(page, 40);
+  await page.getByRole("button", { name: "始める" }).click();
+  const result = page.getByText(/音を\d+ミリ秒早く出します/);
+  await expect(result).toBeVisible({ timeout: 20_000 });
+  const ms = Number(/\d+/.exec((await result.textContent())!)![0]);
+  expect(Math.abs(ms - 40)).toBeLessThanOrEqual(5);
+  await page.getByRole("button", { name: "保存して終える" }).click();
+  const link = page.getByRole("link", { name: "タイミングを合わせる" });
+  await expect(link).toBeVisible(); // ホームに戻るのは、保存が終わってから
+  await page.reload();
+  await link.click();
+  await expect(page.getByText(`今の値は${ms}ミリ秒です`)).toBeVisible();
+});
+
+test("再生中に片手へ切り替えても、もう片方の手をアプリが弾く", async ({ page }) => {
+  await openApp(page);
+  await openPiece(page);
+  await page.getByRole("button", { name: "開始" }).click();
+  await expect.poll(() => state(page)).toBe("playing");
+  expect(await soundsStarted(page)).toBe(0);
+  await page.getByRole("button", { name: "右手" }).click();
+  await expect.poll(() => soundsStarted(page)).toBeGreaterThan(0);
 });

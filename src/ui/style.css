@@ -207,3 +207,137 @@ label.row {
   background: var(--pressed);
   color: #fff;
 }
+
+section + section {
+  margin-top: 16px;
+}
+main:has(.practice) {
+  max-width: none;
+  padding: 0;
+}
+.practice {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: calc(100dvh - 49px);
+}
+.practice-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 6px 24px;
+  font-size: 20px;
+}
+.practice-title h1 {
+  margin: 0;
+  font-size: 20px;
+}
+.practice-title output {
+  display: inline-block;
+  text-align: right;
+}
+.stage {
+  position: relative;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-width: 1px 0;
+  border-radius: 0;
+}
+.stage:focus-visible {
+  outline-offset: -3px;
+}
+/* 楽譜の地は、周りの配色によらず明るい色に固定する */
+.score {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  background: #fffdf8;
+  color: #000;
+}
+.score svg {
+  display: block;
+}
+.score-cursor {
+  position: absolute;
+  top: 0;
+  left: -1.5px;
+  width: 3px;
+  background: rgb(31 95 191 / 0.55);
+  pointer-events: none;
+  will-change: transform;
+}
+.notes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #1f5fbf;
+  font-size: min(30vh, 220px);
+  font-weight: 700;
+  opacity: 0.75;
+  pointer-events: none;
+}
+.notes ~ .count {
+  color: #fff;
+}
+.controls {
+  padding: 8px 24px 12px;
+  background: var(--card);
+  transition: opacity 0.2s;
+}
+.controls.playing:not(:hover, :focus-within) {
+  opacity: 0.45;
+}
+.controls .row {
+  margin-top: 4px;
+  gap: 8px 16px;
+}
+.controls span.row,
+.controls label.row {
+  gap: 8px;
+}
+input.measure-bar {
+  width: 100%;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choice legend {
+  float: left;
+  margin-right: 8px;
+  padding: 0;
+}
+.choice button {
+  border-radius: 0;
+}
+.choice button:first-of-type {
+  border-radius: 6px 0 0 6px;
+}
+.choice button:last-of-type {
+  margin-left: -1px;
+  border-radius: 0 6px 6px 0;
+}
+.choice button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+select {
+  padding: 7px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}

@@ -13,7 +13,7 @@ import {
   loadPiano,
   playOnScreen,
   saveProfile,
-  setVolume,
+  updateSettings,
   useDevice,
 } from "./device.ts";
 import { ErrorMessage, Troubleshooting } from "./Help.tsx";
@@ -337,7 +337,7 @@ const PROBLEMS = {
 } as const;
 
 function Sound({ virtual, onDone }: { virtual: boolean; onDone: () => Promise<void> }) {
-  const volume = useDevice((s) => s.volume);
+  const volume = useDevice((s) => s.settings.volume);
   const status = useDevice((s) => s.audioStatus);
   const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(null);
   const [saving, setSaving] = useState(false);
@@ -382,7 +382,7 @@ function Sound({ virtual, onDone }: { virtual: boolean; onDone: () => Promise<vo
             max={100}
             step={5}
             value={volume}
-            onChange={(e) => setVolume(Number(e.target.value))}
+            onChange={(e) => updateSettings({ volume: Number(e.target.value) })}
           />
           <output>{volume}</output>
         </label>

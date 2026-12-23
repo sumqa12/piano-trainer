@@ -14,9 +14,12 @@ export interface Settings {
   id: "default";
   /** アプリの音量。0〜100 */
   volume: number;
+  /** 練習画面の表示 */
+  view: "score" | "notes";
+  noteNames: "none" | "solfege" | "letters";
 }
 
-export const DEFAULT_SETTINGS: Settings = { id: "default", volume: 80 };
+export const DEFAULT_SETTINGS: Settings = { id: "default", volume: 80, view: "score", noteNames: "none" };
 
 interface Schema extends DBSchema {
   device: { key: string; value: DeviceProfile };
@@ -37,5 +40,8 @@ function db() {
 
 export const loadProfile = async () => (await (await db()).get("device", "default")) ?? null;
 export const saveProfile = async (profile: DeviceProfile) => void (await (await db()).put("device", profile));
-export const loadSettings = async () => (await (await db()).get("settings", "default")) ?? DEFAULT_SETTINGS;
+export const loadSettings = async (): Promise<Settings> => ({
+  ...DEFAULT_SETTINGS,
+  ...(await (await db()).get("settings", "default")),
+});
 export const saveSettings = async (settings: Settings) => void (await (await db()).put("settings", settings));

@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-const PORT = 5190;
+const PORT = 5173;
 
 export default defineConfig({
   testDir: "e2e",
@@ -16,6 +16,7 @@ export default defineConfig({
   webServer: {
     command: `npm run dev -- --port ${PORT} --strictPort`,
     port: PORT,
-    reuseExistingServer: false,
+    // Viteは同じプロジェクトの二重起動を拒むので、手元で起動中ならそれを使う
+    reuseExistingServer: !process.env.CI,
   },
 });

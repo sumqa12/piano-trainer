@@ -168,7 +168,7 @@ export class PracticeSession {
     };
   }
 
-  start(): void {
+  start({ countIn = true } = {}): void {
     if (this.transport.active) return;
     this.judge?.cut(this.now());
     this.clearResults();
@@ -176,7 +176,7 @@ export class PracticeSession {
     this.marks = [];
     for (const cb of [...this.markListeners]) cb(null);
     const start = this.transport.nextStart;
-    const { beats } = countInFor(this.score, start);
+    const beats = countIn ? countInFor(this.score, start).beats : 0;
     this.transport.play({ countIn: beats, leadMs: this.output.latencyMs + START_LEAD_MS });
     this.wait?.begin(start);
     this.judge?.begin(this.now());

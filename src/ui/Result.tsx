@@ -1,3 +1,4 @@
+import type { Verdict } from "../course/passing.ts";
 import { type TakeResult, weakMeasures } from "../practice/liveJudge.ts";
 
 /** best は、同じ条件でのそれまでの最高点。初めてなら null */
@@ -26,13 +27,19 @@ function bestText({ result, best }: Saved): string {
 export function Result({
   result,
   saved,
+  verdict,
+  onNext,
   onLoop,
   onRetry,
   onClose,
 }: {
   result: TakeResult;
   saved: Saved | null;
-  onLoop: (measureIndex: number) => void;
+  /** 練習曲と最終課題の合否。自由な練習では null */
+  verdict: Verdict | null;
+  onNext: (() => void) | undefined;
+  /** なければ、小節の繰り返しを勧めない */
+  onLoop: ((measureIndex: number) => void) | undefined;
   onRetry: () => void;
   onClose: () => void;
 }) {
@@ -43,7 +50,13 @@ export function Result({
     <div className="report result" role="status">
       <p className="total">
         <output data-testid="total">{total}</output>点
+        {verdict && (
+          <span className={`verdict ${verdict.passed ? "ok" : "bad"}`} data-testid="verdict">
+            {verdict.passed ? "　○ 合格" : "　✕ まだ合格ではありません"}
+          </span>
+        )}
       </p>
+      {verdict && !verdict.passed && <p>合格に必要なこと: {verdict.missing.join("、")}</p>}
       {played.length === 0 ? (
         <p>弾いた音が届いていません。キーボードの接続を確かめてください。</p>
       ) : (
@@ -84,7 +97,7 @@ export function Result({
             {touch.velocity.L ?? "－"}
             （最大127）　音の長さ: 楽譜の{percent(touch.length)}
           </p>
-          {weak.length > 0 && (
+          {weak.length > 0 && onLoop && (
             <div className="row">
               抜けの多い小節を繰り返す
               {weak.map((index) => (
@@ -97,7 +110,12 @@ export function Result({
         </>
       )}
       <div className="row">
-        <button type="button" className="main" onClick={onRetry}>
+        {verdict?.passed && onNext && (
+          <button type="button" className="main" onClick={onNext}>
+            次へ進む
+          </button>
+        )}
+        <button type="button" className={verdict?.passed && onNext ? "" : "main"} onClick={onRetry}>
           もう一度
         </button>
         <button type="button" onClick={onClose}>

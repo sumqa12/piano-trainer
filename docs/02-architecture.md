@@ -33,11 +33,12 @@ src/
   score/       Verovioの読み込み、SVG表示、色付け
   notes-view/  ノーツモードのCanvas描画
   practice/    Transport、先読み再生、メトロノーム、待つモード、校正、練習セッションの状態遷移
-  theory/      問題の生成と判定
+  theory/      問題の生成と判定、譜例
+  course/      教材の型、合否、進み具合の計算
   import/      MusicXMLとMIDIファイルの取り込み
   storage/     IndexedDB
   ui/          画面と部品
-content/       コース定義とMusicXML
+content/       コース、レッスン、曲の定義と生成物
 scripts/       教材の生成と検証
 ```
 

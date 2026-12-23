@@ -1,0 +1,53 @@
+id: c1-l3
+title: 付点とタイ
+steps:
+  - type: explain
+    title: 付点は、元の長さの半分を足す
+    body: |
+      音符の右に付く点は、「元の長さの半分を足す」という印です。付点二分音符は2拍＋1拍で3拍、付点四分音符は1拍＋半拍で1拍半になります。
+
+      譜例の下の段は、1拍ごとの四分音符です。上の段の音が、下の何個分伸びているかを見てください。
+    example:
+      tempo: 80
+      click: true
+      score:
+        measures:
+          - { R: "G4/2. C5/4", L: "C3/4 C3 C3 C3" }
+          - { R: "G4/4. A4/8 G4/2", L: "C3/4 C3 C3 C3" }
+  - type: explain
+    title: 付点四分音符と八分音符の組
+    body: |
+      付点四分音符のあとには、たいてい八分音符が続き、合わせて2拍になります。「1と2と」と数えると、最初の音が「1と2」まで伸び、八分音符が最後の「と」に入ります。
+
+      急いで弾くと、八分音符が早くなりがちです。2拍目を心の中で打ってから、その裏で弾いてください。
+    example:
+      tempo: 72
+      click: true
+      score:
+        measures:
+          - { R: "E4/8 E4 E4 F4 G4/2", L: "C3/2 E3" }
+          - { R: "E4/4. F4/8 G4/2", L: "C3/2 E3" }
+  - type: explain
+    title: タイは、2つの音を1つにつなぐ
+    body: |
+      同じ高さの2つの音を弧で結んだものがタイです。2つ目は弾き直さず、鍵を押したまま長さを足します。
+
+      小節をまたいで伸ばす音は、1つの音符では書けないので、タイを使います。高さの違う音を結ぶ弧はスラーといい、「なめらかに弾く」という別の意味です。
+    example:
+      tempo: 80
+      click: true
+      score:
+        measures:
+          - { R: "E4/4 G4 C5/2~", L: "C3/4 C3 C3 C3" }
+          - { R: "C5/4 B4 A4/2", L: "F3/4 F3 F3 F3" }
+  - type: keyboard
+    intro: 練習曲でタイになる音です。弾くのは1回だけです。
+    question: { kind: readNote, clef: treble, note: C5 }
+  - type: exercise
+    piece: ex-c1-dotted
+    intro: 付点四分音符の間も、左手は拍を守ります。3小節目と7小節目の終わりの音は、次の小節まで伸ばします。
+    pass: { speed: 0.8, score: 70 }
+  - type: quiz
+    scope: { kinds: [noteValue] }
+    count: 3
+    pass: 2

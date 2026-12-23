@@ -47,6 +47,9 @@
 | `chordFunction` | 選択 | ハ長調のGの機能 |
 | `nameChord` | 選択 | 譜面の和音のコードネーム |
 | `ear` | 選択 | 長三和音か短三和音かを聴き分ける |
+| `noteValue` | 選択 | 付点やタイの付いた音が何拍伸びるか |
+| `timeSignature` | 選択 | 1小節の音符から拍子を答える |
+| `syncopation` | 選択 | 前の音が伸びていて、弾き直さない拍を答える |
 
 - 問題はシード値から決定的に作り、同じシードなら同じ問題になる。
 - 音の計算にはtonalを使い、綴り（F♯とG♭）も正しく扱う。鍵盤の答えは綴りを問わない。
@@ -59,6 +62,8 @@
 content/
   courses/01-reading/course.yaml     コース情報、レッスンの順、最終課題
   courses/01-reading/lessons/*.yaml  レッスンの手順
+  courses/01-reading/lessons.json    生成物（画面が読むレッスン）
+  courses/courses.json               生成物（コースの一覧）
   pieces/<id>/piece.yaml             曲名、作曲者、原速、出典、ライセンス
   pieces/<id>/score.musicxml         生成物
   pieces/<id>/score.src.ts           譜面の定義
@@ -70,6 +75,7 @@ id: c3-l2
 title: 転回形
 steps:
   - type: explain
+    title: 一番下の音を変える
     body: 構成音はそのままで、一番下の音を変えた形を転回形という。
     example: { chord: C, inversions: [0, 1, 2] }
   - type: keyboard
@@ -78,8 +84,12 @@ steps:
     piece: ex-c3-inversions
     pass: { speed: 0.8, score: 70 }
   - type: quiz
-    generator: { kinds: [playChord, nameChord], chords: [C, F, G, Am], count: 3, pass: 2 }
+    scope: { kinds: [playChord, nameChord], chords: [C, F, G, Am] }
+    count: 3
+    pass: 2
 ```
+
+譜例は、和音（`chord`）、音階（`scale`）、譜面（`score`。曲と同じ短い記法）のどれかで書く。形式の全体は `scripts/content.ts` の検証が決める。
 
 譜面は手でMusicXMLを書かず、`score.src.ts` に音符列を短い記法で書いて生成する。生成器は、小節の拍数、声部、譜表、`backup`、音符IDを組み立てる。同じ生成器をMIDIファイルの取り込みにも使う。
 
@@ -88,7 +98,8 @@ steps:
 - 各小節の拍数が、声部ごとに拍子と合う（弱起と終わりの小節を除く）。
 - 全音符が 28〜103 に入る。
 - 各音符のIDが一意で、Verovioで読め、警告が出ない。
-- レッスンの参照先が存在し、最終課題がある。
+- レッスンの参照先が存在し、最終課題がある。各レッスンに、解説、鍵盤で確認、練習曲、小テストがそろう。
+- 小テストと最終課題の出題範囲から、40通りのシードで問題を作れて、譜例が読め、答えが鍵盤の範囲に入る。
 - 曲に作曲者、没年、譜面の出典、ライセンスが書かれている。
 
 検証では音楽的な正しさは分からない。古典曲は公有の楽譜と見比べ、自作曲は利用者が聴いて確かめる。

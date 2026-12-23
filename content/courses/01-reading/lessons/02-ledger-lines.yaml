@@ -1,0 +1,63 @@
+id: c1-l2
+title: 加線と音域
+steps:
+  - type: explain
+    title: 五線の外は、短い線を足して書く
+    body: |
+      五線に収まらない音は、「加線」という短い線を足して書きます。読み方は五線の中と同じで、線と間が交互に続きます。
+
+      上の段では、五線のすぐ上がソ（G5）、加線1本目がラ（A5）、加線2本目がド（C6）です。下の段では、五線のすぐ下がファ（F2）、加線1本目がミ（E2）、加線2本目がド（C2）です。
+    example:
+      tempo: 72
+      score:
+        measures:
+          - { R: "G5/4 A5 B5 C6", L: "r/1" }
+          - { R: "r/1", L: "F2/4 E2 D2 C2" }
+  - type: keyboard
+    intro: 上の加線の音です。
+    question: { kind: readNote, clef: treble, note: A5 }
+  - type: keyboard
+    intro: 下の加線の音です。
+    question: { kind: readNote, clef: bass, note: E2 }
+  - type: explain
+    title: ドの場所で、鍵盤全体をつかむ
+    body: |
+      大譜表のドは、上下に同じ形で並びます。中央のド（C4）をはさんで、五線の中のド（C3とC5）、加線2本目のド（C2とC6）です。
+
+      知らない高さの音が出てきたら、まず一番近いドを見つけ、そこから数えます。どの音も、一番近いドから数えて3つ隣までにあります。
+    example:
+      tempo: 60
+      score:
+        measures:
+          - { R: "r/1", L: "C2/2 C3" }
+          - { R: "C4/1", L: "r/1" }
+          - { R: "C5/2 C6", L: "r/1" }
+  - type: explain
+    title: 2つの段の間を行き来する音
+    body: |
+      中央のドの近くの音は、どちらの段にも書けます。右手が中央のドまで降りてもまだ続くときは、上の段の下に加線を足していきます。左手が中央のドより上へ昇るときは、下の段の上に加線を足していきます。
+
+      段は「どちらの手で弾くか」を示しています。譜例では、右手がラ（A3）まで降り、左手がミ（E4）まで昇ります。
+    example:
+      tempo: 72
+      score:
+        measures:
+          - { R: "D4/4 C4 B3 A3", L: "r/1" }
+          - { R: "r/1", L: "B3/4 C4 D4 E4" }
+  - type: keyboard
+    intro: 上の段で、中央のドより下の音です。
+    question: { kind: readNote, clef: treble, note: B3 }
+  - type: keyboard
+    intro: 下の段で、中央のドより上の音です。
+    question: { kind: readNote, clef: bass, note: D4 }
+  - type: exercise
+    piece: ex-c1-ledger
+    intro: 1小節目は、両手が外側へ離れます。5小節目で、中央のドの近くへ戻ります。
+    pass: { speed: 0.8, score: 70 }
+  - type: quiz
+    scope:
+      kinds: [readNote]
+      outside: true
+      notes: { treble: [A3, C6], bass: [C2, E4] }
+    count: 3
+    pass: 2

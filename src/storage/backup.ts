@@ -1,9 +1,10 @@
 import { z } from "zod";
+import type { CourseProgress, LessonProgress, TaskProgress } from "../course/progress.ts";
 import { type Attempt, type DeviceProfile, db, type Settings } from "./db.ts";
 
 const FORMAT = "piano-trainer";
 /** 書き出しの形を変えたら上げ、古い版の読み込みも残す */
-const VERSION = 1;
+const VERSION = 2;
 
 const midi = z.int().min(0).max(127);
 const percent = z.number().min(0).max(100);
@@ -53,6 +54,20 @@ const attemptSchema: z.ZodType<Attempt> = z.object({
     .nullable(),
   rulesVersion: z.int().positive(),
 });
+const lessonSchema: z.ZodType<LessonProgress> = z.object({
+  lessonId: z.string().min(1),
+  completedAt: z.iso.datetime().nullable(),
+  stepIndex: z.int().min(0),
+});
+const taskSchema: z.ZodType<TaskProgress> = z.object({
+  bestScore: percent,
+  passedAt: z.iso.datetime().nullable(),
+});
+const courseSchema: z.ZodType<CourseProgress> = z.object({
+  courseId: z.string().min(1),
+  performance: taskSchema,
+  theory: taskSchema,
+});
 const backupSchema = z.object({
   format: z.literal(FORMAT),
   version: z.literal(VERSION),
@@ -60,18 +75,24 @@ const backupSchema = z.object({
   device: deviceSchema.nullable(),
   settings: settingsSchema.nullable(),
   attempts: z.array(attemptSchema),
+  lessonProgress: z.array(lessonSchema),
+  courseProgress: z.array(courseSchema),
 });
 export type Backup = z.infer<typeof backupSchema>;
 
 /** notBackup: このアプリのファイルではない / newer: 新しい版で書き出された / broken: 中身が壊れている */
 export type BackupProblem = "notBackup" | "newer" | "broken";
 
+const STORES = ["device", "settings", "attempts", "lessonProgress", "courseProgress"] as const;
+
 export async function exportBackup(now = new Date()): Promise<Backup> {
-  const tx = (await db()).transaction(["device", "settings", "attempts"]);
-  const [device, settings, attempts] = await Promise.all([
+  const tx = (await db()).transaction(STORES);
+  const [device, settings, attempts, lessonProgress, courseProgress] = await Promise.all([
     tx.objectStore("device").get("default"),
     tx.objectStore("settings").get("default"),
     tx.objectStore("attempts").getAll(),
+    tx.objectStore("lessonProgress").getAll(),
+    tx.objectStore("courseProgress").getAll(),
   ]);
   return {
     format: FORMAT,
@@ -80,6 +101,8 @@ export async function exportBackup(now = new Date()): Promise<Backup> {
     device: device ?? null,
     settings: settings ?? null,
     attempts,
+    lessonProgress,
+    courseProgress,
   };
 }
 
@@ -94,20 +117,26 @@ export function parseBackup(text: string): Backup | BackupProblem {
   const head = z.object({ format: z.literal(FORMAT), version: z.number() }).safeParse(data);
   if (!head.success) return "notBackup";
   if (head.data.version > VERSION) return "newer";
-  const backup = backupSchema.safeParse(data);
+  // 版1には、レッスンとコースの記録がない
+  const upgraded =
+    head.data.version === 1
+      ? { ...(data as object), version: VERSION, lessonProgress: [], courseProgress: [] }
+      : data;
+  const backup = backupSchema.safeParse(upgraded);
   return backup.success ? backup.data : "broken";
 }
 
 /** 今のデータをすべて置き換える。途中で失敗したら、元のまま残る。 */
-export async function restoreBackup({ device, settings, attempts }: Backup): Promise<void> {
-  const tx = (await db()).transaction(["device", "settings", "attempts"], "readwrite");
+export async function restoreBackup(backup: Backup): Promise<void> {
+  const tx = (await db()).transaction(STORES, "readwrite");
+  const { device, settings, attempts, lessonProgress, courseProgress } = backup;
   const work = [
-    tx.objectStore("device").clear(),
-    tx.objectStore("settings").clear(),
-    tx.objectStore("attempts").clear(),
+    ...STORES.map((name) => tx.objectStore(name).clear()),
     ...(device ? [tx.objectStore("device").put(device)] : []),
     ...(settings ? [tx.objectStore("settings").put(settings)] : []),
     ...attempts.map((a) => tx.objectStore("attempts").put(a)),
+    ...lessonProgress.map((p) => tx.objectStore("lessonProgress").put(p)),
+    ...courseProgress.map((p) => tx.objectStore("courseProgress").put(p)),
   ];
   await Promise.all([...work, tx.done]);
 }

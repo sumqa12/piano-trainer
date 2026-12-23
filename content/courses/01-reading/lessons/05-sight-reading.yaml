@@ -1,0 +1,77 @@
+id: c1-l5
+title: 初見の手順
+steps:
+  - type: explain
+    title: 弾く前に、4つ見る
+    body: |
+      初めての譜面は、弾き始める前の30秒で決まります。次の順に見てください。
+
+      1つ目は拍子と、1小節の数え方。2つ目は調号と、♯や♭の付く音。3つ目は両手の最初の音と、指を置く場所。4つ目は、一番細かい音符と、大きく飛ぶところです。
+
+      最後に、一番難しい小節を止まらずに弾ける速さを決め、その速さで最初から弾きます。
+    example:
+      tempo: 84
+      score:
+        fifths: 1
+        time: 3/4
+        measures:
+          - { R: "D5/4 B4 G4", L: "G3/2." }
+          - { R: "A4/4. B4/8 A4/4", L: "D3/2 F#3/4" }
+  - type: explain
+    title: 調号の♯は、曲の終わりまで効く
+    body: |
+      五線の初めに書かれた♯や♭を「調号」といいます。ファの線に♯があれば、その曲のファは、どの高さでもすべてファ♯です。音符の横には、もう書かれません。
+
+      弾く前に、右手と左手の両方で、♯の付く音がどこに出るかを探しておきます。譜例では、上の段に2つ、下の段に1つあります。
+    example:
+      tempo: 72
+      score:
+        fifths: 1
+        time: 3/4
+        measures:
+          - { R: "G4/4 F#4 G4", L: "G3/2." }
+          - { R: "A4/4 F#4 D4", L: "D3/4 F#3 A3" }
+  - type: keyboard
+    intro: 調号に気をつけて弾いてください。
+    question: { kind: readNote, clef: treble, note: F#5, fifths: 1 }
+  - type: explain
+    title: 音の名前より、形で読む
+    body: |
+      弾きながら1つずつ名前を読むと、目が追いつきません。前の音から見た動きで読みます。線から隣の間へ動けば隣の音、線から次の線へ動けば1つ飛ばしです。
+
+      線・線・線、または間・間・間と積み重なる動きは、和音をばらした形です。譜例の1小節目は隣へ、2小節目は1つ飛ばしに動きます。
+    example:
+      tempo: 84
+      score:
+        fifths: 1
+        time: 3/4
+        measures:
+          - { R: "G4/4 A4 B4", L: "G3/2." }
+          - { R: "G4/4 B4 D5", L: "G3/2." }
+  - type: explain
+    title: 間違えても、拍は止めない
+    body: |
+      初見で大切なのは、間違えないことより止まらないことです。弾き直すと拍が崩れ、次の音も遅れます。間違えた音は置いていき、次の拍の頭から戻ります。
+
+      目は、今弾いている音の1拍先を見ます。長い音を伸ばしている間が、先を読む時間です。譜例では、付点二分音符の間に次の小節を読みます。
+    example:
+      tempo: 84
+      click: true
+      score:
+        fifths: 1
+        time: 3/4
+        measures:
+          - { R: "D5/2.", L: "G3/4 B3 D4" }
+          - { R: "C5/4 A4 F#4", L: "D3/2." }
+          - { R: "G4/2.", L: "G2/2." }
+  - type: exercise
+    piece: ex-c1-sight
+    intro: お手本を聴く前に、4つの手順で譜面を見てください。まず、ゆっくり1回、止まらずに弾きます。
+    pass: { speed: 0.8, score: 70 }
+  - type: quiz
+    scope:
+      kinds: [readNote, timeSignature, noteValue, syncopation]
+      notes: { treble: [C4, A5], bass: [E2, C4] }
+      fifths: [1]
+    count: 3
+    pass: 2

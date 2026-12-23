@@ -7,10 +7,12 @@ interface Props {
   highest: number;
   /** 画面から弾けるようにする */
   playable: boolean;
+  /** 印を付ける鍵と、その名前 */
+  marks?: ReadonlyMap<number, string> | undefined;
 }
 
 /** 押されている鍵を示す鍵盤。打鍵のたびにReactを再描画せず、要素のクラスを直接変える。 */
-export function Keyboard({ lowest, highest, playable }: Props) {
+export function Keyboard({ lowest, highest, playable, marks }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const { keys, whites } = useMemo(() => keyLayout(lowest, highest), [lowest, highest]);
 
@@ -44,7 +46,7 @@ export function Keyboard({ lowest, highest, playable }: Props) {
       className={`keyboard${playable ? " playable" : ""}`}
       style={{ "--whites": whites } as CSSProperties}
       role="img"
-      aria-label={`鍵盤 ${noteName(lowest)}から${noteName(highest)}まで`}
+      aria-label={`鍵盤 ${noteName(lowest)}から${noteName(highest)}まで${marks?.size ? `。印: ${[...marks.keys()].map(noteName).join("、")}` : ""}`}
       {...(playable && {
         onPointerDown: down,
         onPointerUp: up,
@@ -57,6 +59,7 @@ export function Keyboard({ lowest, highest, playable }: Props) {
           key={k.midi}
           data-midi={k.midi}
           className={k.black ? "key black" : "key white"}
+          data-mark={marks?.get(k.midi)}
           style={{ left: `${(k.x / whites) * 100}%`, width: `${(k.width / whites) * 100}%` }}
         >
           {k.midi % 12 === 0 && <span>{noteName(k.midi)}</span>}

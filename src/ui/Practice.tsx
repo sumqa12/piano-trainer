@@ -1,6 +1,9 @@
 import { type RefObject, useEffect, useReducer, useRef, useState } from "react";
 import { noteName } from "../core/keys.ts";
+import type { Hand } from "../core/types.ts";
+import type { PlayContext, Verdict } from "../course/passing.ts";
 import { NotesRenderer } from "../notes-view/notesRenderer.ts";
+import type { TakeResult } from "../practice/liveJudge.ts";
 import { type PracticeOptions, PracticeSession } from "../practice/session.ts";
 import { SPEED_STEP } from "../practice/transport.ts";
 import type { BeatView } from "../practice/view.ts";
@@ -16,7 +19,25 @@ import { Result, type Saved } from "./Result.tsx";
 
 type Loaded = { pieceId: string; title: string; score: OpenedScore };
 
-export function Practice({ pieceId }: { pieceId: string }) {
+/** 合否のある演奏。なければ、自由な練習になる */
+export interface Task {
+  /** final は、条件を変えられず、途中で止めると無効になる */
+  context: "exercise" | "final";
+  speed: number;
+  /** 楽譜モードに限る */
+  scoreOnly: boolean;
+  /** 合格の条件などの説明 */
+  guide: string;
+  judge(result: TakeResult, context: PlayContext): Verdict;
+  onResult(result: TakeResult, verdict: Verdict): void;
+}
+interface TaskProps {
+  task?: Task;
+  /** 合格したあとに進むところ */
+  onNext?: () => void;
+}
+
+export function Practice({ pieceId, ...task }: { pieceId: string } & TaskProps) {
   const [loaded, setLoaded] = useState<Loaded | "loading" | "missing" | "failed">("loading");
   const [attempt, retry] = useReducer((n: number) => n + 1, 0);
 
@@ -48,7 +69,7 @@ export function Practice({ pieceId }: { pieceId: string }) {
         </button>
       </p>
     );
-  return <Player {...loaded} />;
+  return <Player {...loaded} {...task} />;
 }
 
 const PROGRESS = { flow: "流す", wait: "待つ" };
@@ -60,19 +81,28 @@ const WRONG_SHOWN_MS = 1200;
 
 const SPEED_LIMITS = [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5];
 
-function Player({ pieceId, title, score }: Loaded) {
+function Player({ pieceId, title, score, task, onNext }: Loaded & TaskProps) {
+  /** 最終課題では、条件を変えられない */
+  const fixed = task?.context === "final";
   const kind = useDevice((s) => s.kind);
   const profile = useDevice((s) => s.profile);
   const settings = useDevice((s) => s.settings);
   const audioStatus = useDevice((s) => s.audioStatus);
   const { lowest, highest } = rangeOf({ kind, profile });
-  const [session] = useState(() => new PracticeSession(score, audio, { lowest, highest }));
+  const [session] = useState(() => {
+    const next = new PracticeSession(score, audio, { lowest, highest });
+    if (task) next.transport.setSpeed(task.speed);
+    return next;
+  });
+  const shownView = task?.scoreOnly ? "score" : settings.view;
   const { transport, options, loop, report, result, lapScore } = session;
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [measure, setMeasure] = useState(0);
   const [preparing, setPreparing] = useState(false);
   const [silent, setSilent] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
+  const [judged, setJudged] = useState<{ result: TakeResult; verdict: Verdict } | null>(null);
+  const [aborted, setAborted] = useState(false);
   const lastLoop = useRef<MeasureRange | null>(null);
   const left = useRef(false);
   const view = useRef<BeatView | null>(null);
@@ -100,18 +130,27 @@ function Player({ pieceId, title, score }: Loaded) {
       stop();
     };
   }, [session]);
+  const latest = useRef({ task, shownView });
+  latest.current = { task, shownView };
   useEffect(
     () =>
       session.onTake((take) => {
+        const { task, shownView } = latest.current;
+        const hands: Hand[] = session.options.hands === "both" ? ["R", "L"] : [session.options.hands];
+        const measureCount = score.timeline.measures.length;
+        if (task && take.played.length > 0) {
+          const verdict = task.judge(take, { hands, measureCount });
+          setJudged({ result: take, verdict });
+          task.onResult(take, verdict);
+        }
         // 小節の途中から採点したものと、何も弾かなかったものは残さない
         if (!take.fromMeasureHead || take.played.length === 0) return;
-        const { hands } = session.options;
         const attempt = toAttempt(take, {
           pieceId,
-          context: "practice",
-          view: useDevice.getState().settings.view,
-          hands: hands === "both" ? ["R", "L"] : [hands],
-          measureCount: score.timeline.measures.length,
+          context: task?.context ?? "practice",
+          view: shownView,
+          hands,
+          measureCount,
         });
         saveAttempt(attempt).then(
           (best) => setSaved({ result: take, best }),
@@ -157,6 +196,14 @@ function Player({ pieceId, title, score }: Loaded) {
     };
   }, [transport]);
 
+  // 最終課題は、止めた時点で無効にして頭に戻す。信号の途絶や、別のタブを開いたときも同じ
+  const paused = transport.state === "paused";
+  useEffect(() => {
+    if (!fixed || !paused) return;
+    session.stop();
+    setAborted(true);
+  }, [fixed, paused, session]);
+
   const { measures } = score.timeline;
   const toMeasure = (index: number) => {
     const target = measures[Math.min(Math.max(index, 0), measures.length - 1)];
@@ -165,6 +212,7 @@ function Player({ pieceId, title, score }: Loaded) {
   const currentMeasure = () => transport.measureIndexAt(transport.beatAt(performance.now()));
   const start = async (demo: boolean) => {
     if (preparing) return;
+    setAborted(false);
     session.configure({ demo });
     setPreparing(true);
     const ready = await prepareSound(session.needsPiano);
@@ -202,8 +250,12 @@ function Player({ pieceId, title, score }: Loaded) {
     const target = e.target as HTMLElement;
     if (e.key === "Tab") {
       // 通常のフォーカス移動を妨げないよう、譜面を選んでいるときだけ
-      if (target !== stage.current || e.shiftKey) return;
+      if (target !== stage.current || e.shiftKey || task?.scoreOnly) return;
       switchView();
+    } else if (fixed) {
+      // 弾いている間の押し間違いで、その回を無効にしない
+      if (e.key !== " " || e.repeat || target.closest("button, a, input")) return;
+      if (!transport.active) void start(false);
     } else if (e.key === "Escape") session.stop();
     else if (target.closest("input:not([type=checkbox]), select, textarea")) return;
     else if (e.key === " ") {
@@ -240,9 +292,14 @@ function Player({ pieceId, title, score }: Loaded) {
           小節 <output data-testid="measure">{measure + 1}</output>/{measures.length}
         </span>
       </div>
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Tabでの表示切り替えと、キー操作の受け口 */}
-      <section className="stage" ref={stage} tabIndex={0} aria-label="譜面。Tabで楽譜とノーツを切り替え">
-        {settings.view === "score" ? (
+      <section
+        className="stage"
+        ref={stage}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: Tabでの表示切り替えと、キー操作の受け口
+        tabIndex={0}
+        aria-label={task?.scoreOnly ? "譜面" : "譜面。Tabで楽譜とノーツを切り替え"}
+      >
+        {shownView === "score" ? (
           <ScoreView session={session} score={score} view={view} />
         ) : (
           <NotesView session={session} score={score} view={view} noteNames={settings.noteNames} />
@@ -259,7 +316,9 @@ function Player({ pieceId, title, score }: Loaded) {
           <Result
             result={result}
             saved={saved?.result === result ? saved : null}
-            onLoop={practiceLoop}
+            verdict={judged?.result === result ? judged.verdict : null}
+            onNext={onNext}
+            onLoop={fixed ? undefined : practiceLoop}
             onRetry={() => start(false)}
             onClose={() => session.stop()}
           />
@@ -274,45 +333,61 @@ function Player({ pieceId, title, score }: Loaded) {
           stage.current?.focus()
         }
       >
-        <input
-          type="range"
-          className="measure-bar"
-          aria-label="小節"
-          min={0}
-          max={measures.length - 1}
-          value={measure}
-          onChange={(e) => toMeasure(Number(e.target.value))}
-        />
-        <LoopBar count={measures.length} loop={loop} onChange={changeLoop} />
+        {task && <p className="guide">{task.guide}</p>}
+        {aborted && (
+          <p className="guide bad" role="alert">
+            途中で止まったので、この回は無効です。もう一度、最初から弾いてください。
+          </p>
+        )}
+        {!fixed && (
+          <>
+            <input
+              type="range"
+              className="measure-bar"
+              aria-label="小節"
+              min={0}
+              max={measures.length - 1}
+              value={measure}
+              onChange={(e) => toMeasure(Number(e.target.value))}
+            />
+            <LoopBar count={measures.length} loop={loop} onChange={changeLoop} />
+          </>
+        )}
         <div className="row">
           <button type="button" className="main" onClick={toggle} disabled={preparing}>
-            {transport.active ? "一時停止" : "開始"}
+            {transport.active ? (fixed ? "やめる" : "一時停止") : "開始"}
           </button>
-          <button type="button" onClick={() => session.stop()}>
-            最初へ
-          </button>
-          <button type="button" onClick={() => start(true)} disabled={preparing || transport.active}>
-            お手本
-          </button>
-          <span className="row">
-            速度
-            <button type="button" aria-label="遅くする" onClick={slower}>
-              −
-            </button>
-            <output data-testid="speed">
-              {Math.round(transport.speed * 100)}%　{bpm}BPM
-            </output>
-            <button type="button" aria-label="速くする" onClick={faster}>
-              ＋
-            </button>
-          </span>
-          <Choice
-            label="表示"
-            value={settings.view}
-            options={{ score: "楽譜", notes: "ノーツ" }}
-            onChange={(view) => updateSettings({ view })}
-          />
-          {settings.view === "notes" && (
+          {!fixed && (
+            <>
+              <button type="button" onClick={() => session.stop()}>
+                最初へ
+              </button>
+              <button type="button" onClick={() => start(true)} disabled={preparing || transport.active}>
+                お手本
+              </button>
+              <span className="row">
+                速度
+                <button type="button" aria-label="遅くする" onClick={slower}>
+                  −
+                </button>
+                <output data-testid="speed">
+                  {Math.round(transport.speed * 100)}%　{bpm}BPM
+                </output>
+                <button type="button" aria-label="速くする" onClick={faster}>
+                  ＋
+                </button>
+              </span>
+            </>
+          )}
+          {!task?.scoreOnly && (
+            <Choice
+              label="表示"
+              value={settings.view}
+              options={{ score: "楽譜", notes: "ノーツ" }}
+              onChange={(view) => updateSettings({ view })}
+            />
+          )}
+          {shownView === "notes" && (
             <label className="row">
               音名
               <select
@@ -327,52 +402,56 @@ function Player({ pieceId, title, score }: Loaded) {
           )}
         </div>
         <div className="row">
-          <Choice
-            label="進み方"
-            value={options.mode}
-            options={PROGRESS}
-            onChange={(mode) => session.configure({ mode })}
-          />
-          <Choice
-            label="弾く手"
-            value={options.hands}
-            options={HANDS}
-            onChange={(hands) => configure({ hands })}
-          />
-          {options.hands !== "both" && (
-            <Check
-              label="もう片方を鳴らす"
-              checked={options.playOther}
-              onChange={(playOther) => configure({ playOther })}
-            />
-          )}
-          <span className="row">
-            <Check label="ループ" checked={loop !== null} onChange={toggleLoop} />
-            {loop && <LoopInputs loop={loop} count={measures.length} onChange={changeLoop} />}
-          </span>
-          {loop && options.mode === "flow" && (
-            <span className="row">
-              <Check
-                label="自動加速"
-                checked={options.speedUp}
-                onChange={(speedUp) => session.configure({ speedUp })}
+          {!fixed && (
+            <>
+              <Choice
+                label="進み方"
+                value={options.mode}
+                options={PROGRESS}
+                onChange={(mode) => session.configure({ mode })}
               />
-              {options.speedUp && (
-                <label className="row">
-                  上限
-                  <select
-                    value={options.speedLimit}
-                    onChange={(e) => session.configure({ speedLimit: Number(e.target.value) })}
-                  >
-                    {SPEED_LIMITS.map((limit) => (
-                      <option key={limit} value={limit}>
-                        {Math.round(limit * 100)}%
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              <Choice
+                label="弾く手"
+                value={options.hands}
+                options={HANDS}
+                onChange={(hands) => configure({ hands })}
+              />
+              {options.hands !== "both" && (
+                <Check
+                  label="もう片方を鳴らす"
+                  checked={options.playOther}
+                  onChange={(playOther) => configure({ playOther })}
+                />
               )}
-            </span>
+              <span className="row">
+                <Check label="ループ" checked={loop !== null} onChange={toggleLoop} />
+                {loop && <LoopInputs loop={loop} count={measures.length} onChange={changeLoop} />}
+              </span>
+              {loop && options.mode === "flow" && (
+                <span className="row">
+                  <Check
+                    label="自動加速"
+                    checked={options.speedUp}
+                    onChange={(speedUp) => session.configure({ speedUp })}
+                  />
+                  {options.speedUp && (
+                    <label className="row">
+                      上限
+                      <select
+                        value={options.speedLimit}
+                        onChange={(e) => session.configure({ speedLimit: Number(e.target.value) })}
+                      >
+                        {SPEED_LIMITS.map((limit) => (
+                          <option key={limit} value={limit}>
+                            {Math.round(limit * 100)}%
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </span>
+              )}
+            </>
           )}
           <span className="row">
             <Check

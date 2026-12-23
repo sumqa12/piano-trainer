@@ -1,9 +1,68 @@
 import { useEffect, useState } from "react";
+import { isCompleted, isOpen, nextStep } from "../course/progress.ts";
 import { bestScores } from "../storage/attempts.ts";
+import { courses } from "./courses.ts";
 import { connectSaved, disconnect, playOnScreen, rangeOf, useDevice } from "./device.ts";
 import { ErrorMessage } from "./Help.tsx";
 import { Keyboard } from "./Keyboard.tsx";
 import { pieces } from "./pieces.ts";
+import { useProgress } from "./progress.ts";
+
+/** 練習曲はレッスンの中で弾く。検証用の譜面は、開発中だけ並べる */
+const songs = pieces.filter((p) => p.kind === "piece" || (p.kind === "test" && import.meta.env.DEV));
+
+function Continue() {
+  const { lessons, courses: progress } = useProgress();
+  const next = nextStep(courses, progress, lessons);
+  if (!next) return null;
+  const { course } = next;
+  return (
+    <section>
+      <h2>続きから</h2>
+      <p>
+        コース{course.number}　{course.title}
+      </p>
+      {next.kind === "lesson" ? (
+        <a className="button main" href={`#/lesson/${next.lesson.id}`}>
+          「{next.lesson.title}」を{next.started ? "続ける" : "始める"}
+        </a>
+      ) : (
+        <a className="button main" href={`#/course/${course.id}`}>
+          最終課題を受ける
+        </a>
+      )}
+    </section>
+  );
+}
+
+function Courses() {
+  const { lessons, courses: progress } = useProgress();
+  return (
+    <section>
+      <h2>コース</h2>
+      <ol className="courses">
+        {courses.map((c) => {
+          const open = isOpen(c, courses, progress);
+          const done = c.lessons.filter((l) => lessons.get(l.id)?.completedAt).length;
+          const state = isCompleted(c.id, progress)
+            ? "✓ 修了"
+            : !open
+              ? `🔒 コース${c.number - 1}を修了すると開きます`
+              : c.final
+                ? `レッスン ${done}/${c.lessons.length}`
+                : "準備中";
+          return (
+            <li key={c.id} className={open ? "" : "locked"}>
+              {open ? <a href={`#/course/${c.id}`}>{c.title}</a> : <span>{c.title}</span>}
+              <span className="progress-state">{state}</span>
+              <p>{c.summary}</p>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
 
 export function Home() {
   const device = useDevice();
@@ -18,6 +77,7 @@ export function Home() {
   return (
     <>
       <h1>ピアノ練習</h1>
+      {(savedDevice || virtual) && <Continue />}
       <section>
         <h2>キーボード</h2>
         {!savedDevice && !virtual && (
@@ -75,10 +135,11 @@ export function Home() {
         </div>
         {(savedDevice || virtual) && <Keyboard lowest={lowest} highest={highest} playable={virtual} />}
       </section>
+      <Courses />
       <section>
         <h2>曲</h2>
         <ul>
-          {pieces.map((p) => (
+          {songs.map((p) => (
             <li key={p.id}>
               <a href={`#/practice/${p.id}`}>{p.title}</a>
               {best.has(p.id) &&

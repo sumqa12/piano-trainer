@@ -141,6 +141,16 @@ test("最後まで弾くと100点になり、記録が残り、書き出して�
     buffer: Buffer.from(JSON.stringify({ ...backup, attempts: [{ ...backup.attempts[0], total: "100" }] })),
   });
   await expect(page.getByText("ファイルの中身が壊れているため")).toBeVisible();
+  // 前の版の、レッスンの記録がないファイルも読める
+  const { lessonProgress, courseProgress, ...old } = backup;
+  expect([lessonProgress, courseProgress]).toEqual([[], []]);
+  await input.setInputFiles({
+    name: "old.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ ...old, version: 1 })),
+  });
+  await expect(page.getByText("ファイルの記録1件")).toBeVisible();
+  await page.getByRole("button", { name: "やめる" }).click();
   await input.setInputFiles(file);
   // 確かめるまでは書き換えない
   await expect(page.getByText("ファイルの記録1件")).toBeVisible();

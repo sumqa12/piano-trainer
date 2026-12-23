@@ -1,0 +1,8 @@
+id: ex-c1-grand-staff
+title: 右手から左手へ
+kind: exercise
+composer: { name: piano-trainer, died: null }
+tempo: 88
+origin: original
+source: このアプリのために書いた曲
+license: MIT

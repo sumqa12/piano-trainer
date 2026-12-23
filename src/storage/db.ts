@@ -1,5 +1,6 @@
 import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 import type { Hand, PlayedNote } from "../core/types.ts";
+import type { CourseProgress, LessonProgress } from "../course/progress.ts";
 
 export interface DeviceProfile {
   id: "default";
@@ -57,13 +58,15 @@ export interface Schema extends DBSchema {
   device: { key: string; value: DeviceProfile };
   settings: { key: string; value: Settings };
   attempts: { key: string; value: Attempt; indexes: { pieceId: string; startedAt: string } };
+  lessonProgress: { key: string; value: LessonProgress };
+  courseProgress: { key: string; value: CourseProgress };
 }
 export type Database = IDBPDatabase<Schema>;
 
 let opening: Promise<Database> | null = null;
 
 export function db(): Promise<Database> {
-  opening ??= openDB<Schema>("piano-trainer", 2, {
+  opening ??= openDB<Schema>("piano-trainer", 3, {
     upgrade(database, from) {
       if (from < 1) {
         database.createObjectStore("device", { keyPath: "id" });
@@ -73,6 +76,10 @@ export function db(): Promise<Database> {
         const attempts = database.createObjectStore("attempts", { keyPath: "id" });
         attempts.createIndex("pieceId", "pieceId");
         attempts.createIndex("startedAt", "startedAt");
+      }
+      if (from < 3) {
+        database.createObjectStore("lessonProgress", { keyPath: "lessonId" });
+        database.createObjectStore("courseProgress", { keyPath: "courseId" });
       }
     },
     // 新しい版を開いた別のタブを待たせない

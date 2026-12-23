@@ -42,6 +42,8 @@ export interface ScoreMeasure extends MeasureCommon {
 export interface Score {
   fifths: number;
   time: TimeSignature;
+  /** 拍子を当てる問題などで、拍子記号を書かない */
+  hideTime?: boolean;
   measures: ScoreMeasure[];
 }
 
@@ -56,6 +58,7 @@ export interface MeasureSource extends MeasureCommon {
 export interface ScoreSource {
   fifths: number;
   time: string;
+  hideTime?: boolean;
   measures: MeasureSource[];
 }
 
@@ -164,5 +167,10 @@ export function defineScore(source: ScoreSource): Score {
           .map((c) => (c === "." ? null : c)) ?? [],
     };
   });
-  return { fifths: source.fifths, time: parseTime(source.time), measures };
+  return {
+    fifths: source.fifths,
+    time: parseTime(source.time),
+    ...(source.hideTime && { hideTime: true }),
+    measures,
+  };
 }

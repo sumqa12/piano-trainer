@@ -53,6 +53,11 @@ export function Home() {
           <a className={`button${savedDevice ? "" : " main"}`} href="#/setup">
             {savedDevice ? "設定し直す" : "キーボードを設定する"}
           </a>
+          {profile && connection === "connected" && (
+            <a className="button" href="#/timing">
+              タイミングを合わせる
+            </a>
+          )}
           {virtual ? (
             <button type="button" onClick={() => disconnect().then(() => savedDevice && connectSaved())}>
               画面の鍵盤をやめる

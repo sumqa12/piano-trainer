@@ -5,6 +5,8 @@ const PORT = 5173;
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
+  // 時間を測る試験が多い。同時に動かしすぎると、画面の更新が1秒近く止まって結果が変わる
+  workers: process.env.CI ? 2 : 5,
   forbidOnly: !!process.env.CI,
   reporter: "list",
   use: {

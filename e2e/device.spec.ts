@@ -86,7 +86,8 @@ test("仮想鍵盤だけでセットアップを終えられ、再読み込み�
   await key(60).click({ position: { x: 5, y: 120 } });
   await page.getByRole("button", { name: "次へ" }).click();
   await page.getByRole("slider", { name: "音量" }).fill("40");
-  await page.getByRole("button", { name: "保存して終える" }).click();
+  await page.getByRole("button", { name: "保存して次へ" }).click();
+  await page.getByRole("button", { name: "あとで" }).click();
   await expect(page.locator(state)).toHaveText("● 接続中");
 
   await page.reload();

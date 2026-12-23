@@ -14,12 +14,20 @@ export interface Settings {
   id: "default";
   /** アプリの音量。0〜100 */
   volume: number;
+  /** メトロノームの音量。0〜100 */
+  clickVolume: number;
   /** 練習画面の表示 */
   view: "score" | "notes";
   noteNames: "none" | "solfege" | "letters";
 }
 
-export const DEFAULT_SETTINGS: Settings = { id: "default", volume: 80, view: "score", noteNames: "none" };
+export const DEFAULT_SETTINGS: Settings = {
+  id: "default",
+  volume: 80,
+  clickVolume: 60,
+  view: "score",
+  noteNames: "none",
+};
 
 interface Schema extends DBSchema {
   device: { key: string; value: DeviceProfile };

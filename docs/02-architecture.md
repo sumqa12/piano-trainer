@@ -29,10 +29,10 @@
 src/
   core/        時計、タイムライン、採点（DOMにもReactにも依存しない）
   midi/        MidiInput とその実装
-  audio/       音源、先読み再生、メトロノーム、伴奏
+  audio/       音源、クリック音、伴奏、音声時計との対応
   score/       Verovioの読み込み、SVG表示、色付け
   notes-view/  ノーツモードのCanvas描画
-  practice/    Transport、練習セッションの状態遷移
+  practice/    Transport、先読み再生、メトロノーム、待つモード、校正、練習セッションの状態遷移
   theory/      問題の生成と判定
   import/      MusicXMLとMIDIファイルの取り込み
   storage/     IndexedDB
@@ -85,9 +85,11 @@ interface Transport {
   state: "stopped" | "countIn" | "playing" | "waiting" | "paused";
   beatAt(perfMs: number): Beat;   // 任意の時刻での曲の位置
   perfAt(beat: Beat): number;     // その拍が来る時刻
-  play(): void; pause(): void; seek(beat: Beat): void;
+  play(opts: { countIn: Beat; leadMs?: number }): void; pause(): void; seek(beat: Beat): void;
   setSpeed(speed: number): void;  // 現在の拍を保ったまま速度だけ変える
   setLoop(range: { from: Beat; to: Beat } | null): void;
+  setHold(point: { beat: Beat; laps: number } | null): void; // 待つモードで次に止まる拍。laps はループの何周先か
+  spans(fromMs: number, toMs: number): Span[];  // その時間に演奏する範囲。先読み再生が使う
 }
 ```
 
@@ -99,9 +101,9 @@ interface Transport {
 ### 音を時計に合わせる
 
 1. 25msごとに、100ms先までの音をAudioContextに予約する。
-2. `getOutputTimestamp()` で `performance.now()` と音声時計の対応を取り、予約のたびに更新する。
+2. `getOutputTimestamp()` で `performance.now()` と音声時計の対応を取り、予約のたびに更新する。1回ごとの値は揺れるので、直近約1秒の中央値を使う。
 3. 音声の出力遅延と校正値の分だけ早めに予約し、画面・入力・音の時刻をそろえる。
-4. 停止、シーク、速度変更では、予約済みで未発音の音を取り消す。
+4. 停止、シーク、速度変更、待つ拍の変更では、予約済みで未発音の音を取り消す。
 
 校正: メトロノームを16回鳴らし、利用者が1鍵で合わせて叩く。最初の4回を捨て、ずれの中央値を校正値として保存する。ばらつきが大きいとき（四分位範囲が60ms超）は保存せず、やり直しを促す。
 

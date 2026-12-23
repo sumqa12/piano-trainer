@@ -1,16 +1,18 @@
 import { type RefObject, useEffect, useReducer, useRef, useState } from "react";
+import { noteName } from "../core/keys.ts";
 import { NotesRenderer } from "../notes-view/notesRenderer.ts";
-import { SPEED_STEP, Transport } from "../practice/transport.ts";
+import { type PracticeOptions, PracticeSession } from "../practice/session.ts";
+import { SPEED_STEP } from "../practice/transport.ts";
 import type { BeatView } from "../practice/view.ts";
+import type { WaitReport } from "../practice/waitMode.ts";
 import { type OpenedScore, openScore } from "../score/openScore.ts";
-import { pulseOf } from "../score/readScore.ts";
 import { ScoreRenderer } from "../score/scoreRenderer.ts";
 import type { Settings } from "../storage/db.ts";
-import { hub, rangeOf, updateSettings, useDevice } from "./device.ts";
+import { audio, hub, prepareSound, rangeOf, updateSettings, useDevice } from "./device.ts";
+import { LoopBar, type MeasureRange } from "./LoopBar.tsx";
 import { loadPiece } from "./pieces.ts";
 
 type Loaded = { title: string; score: OpenedScore };
-const INITIAL_SPEED = 0.7;
 
 export function Practice({ pieceId }: { pieceId: string }) {
   const [loaded, setLoaded] = useState<Loaded | "loading" | "missing" | "failed">("loading");
@@ -45,39 +47,68 @@ export function Practice({ pieceId }: { pieceId: string }) {
   return <Player {...loaded} />;
 }
 
+const PROGRESS = { flow: "流す", wait: "待つ" };
+const HANDS = { both: "両手", R: "右手", L: "左手" };
+/** ループを初めて付けるときの長さ */
+const LOOP_LENGTH = 4;
+/** 間違えた音を画面に出しておく時間 */
+const WRONG_SHOWN_MS = 1200;
+
 function Player({ title, score }: Loaded) {
-  const [transport] = useState(() => {
-    const t = new Transport(score.timeline);
-    t.setSpeed(INITIAL_SPEED);
-    return t;
-  });
+  const kind = useDevice((s) => s.kind);
+  const profile = useDevice((s) => s.profile);
   const settings = useDevice((s) => s.settings);
+  const audioStatus = useDevice((s) => s.audioStatus);
+  const { lowest, highest } = rangeOf({ kind, profile });
+  const [session] = useState(() => new PracticeSession(score, audio, { lowest, highest }));
+  const { transport, options, loop, report } = session;
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [measure, setMeasure] = useState(0);
+  const [preparing, setPreparing] = useState(false);
+  const [silent, setSilent] = useState(false);
+  const lastLoop = useRef<MeasureRange | null>(null);
+  const left = useRef(false);
   const view = useRef<BeatView | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const count = useRef<HTMLDivElement>(null);
+  const wrong = useRef<HTMLDivElement>(null);
 
-  useEffect(() => transport.onChange(rerender), [transport]);
+  useEffect(() => session.onChange(rerender), [session]);
+  useEffect(() => session.setRange({ lowest, highest }), [session, lowest, highest]);
+  useEffect(() => {
+    left.current = false;
+    const stop = session.run();
+    const off = hub.onNote((e) => e.type === "on" && session.noteOn(e.midi, e.atMs));
+    return () => {
+      left.current = true;
+      off();
+      stop();
+    };
+  }, [session]);
   useEffect(() => {
     // E2Eで、画面の状態と時計を突き合わせるため
-    if (import.meta.env.DEV) Object.assign(window, { practice: { transport, score, view } });
-  }, [transport, score]);
+    if (import.meta.env.DEV) Object.assign(window, { practice: { session, transport, score, view } });
+  }, [session, transport, score]);
 
   // 画面の更新ごとに、今の時刻の拍を表示へ渡すだけ。経過は足し込まない
   useEffect(() => {
     let id = 0;
     const draw = () => {
       id = requestAnimationFrame(draw);
-      transport.update();
-      const beat = transport.beatAt(performance.now());
+      const now = performance.now();
+      const beat = transport.beatAt(now);
       view.current?.frame(beat);
       setMeasure(transport.measureIndexAt(beat));
-      if (count.current) count.current.textContent = countText(transport, score, beat);
+      if (count.current) count.current.textContent = String(session.countAt(now) ?? "");
+      const last = session.lastWrong;
+      if (wrong.current) {
+        const recent = last && now - last.atMs < WRONG_SHOWN_MS;
+        wrong.current.textContent = recent ? `✕ ${noteName(last.midi)}` : "";
+      }
     };
     draw();
     return () => cancelAnimationFrame(id);
-  }, [transport, score]);
+  }, [session, transport]);
 
   useEffect(() => {
     const hidden = () => document.hidden && transport.pause();
@@ -92,12 +123,37 @@ function Player({ title, score }: Loaded) {
   const { measures } = score.timeline;
   const toMeasure = (index: number) => {
     const target = measures[Math.min(Math.max(index, 0), measures.length - 1)];
-    if (target) transport.seek(target.beat);
+    if (target) session.seek(target.beat);
   };
-  const toggle = () => (transport.moving ? transport.pause() : transport.play());
+  const currentMeasure = () => transport.measureIndexAt(transport.beatAt(performance.now()));
+  const start = async (demo: boolean) => {
+    if (preparing) return;
+    session.configure({ demo });
+    setPreparing(true);
+    const ready = await prepareSound(session.needsPiano);
+    if (left.current) return;
+    setPreparing(false);
+    setSilent(!ready);
+    session.start();
+  };
+  /** 練習の途中でアプリが弾く手ができたら、その場で音源を用意する。 */
+  const configure = (change: Partial<PracticeOptions>) => {
+    session.configure(change);
+    if (transport.active && session.needsPiano) void prepareSound(true).then((ready) => setSilent(!ready));
+  };
+  const toggle = () => (transport.active ? transport.pause() : start(false));
   const faster = () => transport.setSpeed(transport.speed + SPEED_STEP);
   const slower = () => transport.setSpeed(transport.speed - SPEED_STEP);
   const switchView = () => updateSettings({ view: settings.view === "score" ? "notes" : "score" });
+  const changeLoop = (range: MeasureRange | null) => {
+    if (range) lastLoop.current = range;
+    session.setLoop(range);
+  };
+  const toggleLoop = () => {
+    if (loop) return changeLoop(null);
+    const from = currentMeasure();
+    changeLoop(lastLoop.current ?? { from, to: Math.min(from + LOOP_LENGTH, measures.length) - 1 });
+  };
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
@@ -107,18 +163,18 @@ function Player({ title, score }: Loaded) {
       // 通常のフォーカス移動を妨げないよう、譜面を選んでいるときだけ
       if (target !== stage.current || e.shiftKey) return;
       switchView();
-    } else if (target.closest("input, select, textarea")) return;
+    } else if (e.key === "Escape") transport.stop();
+    else if (target.closest("input:not([type=checkbox]), select, textarea")) return;
     else if (e.key === " ") {
-      if (target.closest("button, a")) return;
-      if (!e.repeat) toggle();
+      if (target.closest("button, a, input")) return;
+      if (!e.repeat) void toggle();
     } else if (e.key === "ArrowUp") faster();
     else if (e.key === "ArrowDown") slower();
-    else if (e.key === "ArrowLeft")
-      toMeasure(transport.measureIndexAt(transport.beatAt(performance.now())) - 1);
-    else if (e.key === "ArrowRight")
-      toMeasure(transport.measureIndexAt(transport.beatAt(performance.now())) + 1);
-    else if (e.key === "Escape") transport.stop();
-    else return;
+    else if (e.key === "ArrowLeft") toMeasure(currentMeasure() - 1);
+    else if (e.key === "ArrowRight") toMeasure(currentMeasure() + 1);
+    else if (e.key.toLowerCase() === "l") {
+      if (!e.repeat) toggleLoop();
+    } else return;
     e.preventDefault();
   };
   useEffect(() => {
@@ -133,6 +189,12 @@ function Player({ title, score }: Loaded) {
     <div className="practice">
       <div className="practice-title">
         <h1>{title}</h1>
+        <span role="status">
+          {preparing && audioStatus === "loading" && "ピアノの音を読み込んでいます"}
+          {silent && "音を出せません。通信と、Windowsの音の出力先を確かめてください"}
+          {transport.active && options.demo && "お手本"}
+          {transport.state === "waiting" && "弾くのを待っています"}
+        </span>
         <span>
           小節 <output data-testid="measure">{measure + 1}</output>/{measures.length}
         </span>
@@ -145,12 +207,16 @@ function Player({ title, score }: Loaded) {
           <NotesView score={score} view={view} noteNames={settings.noteNames} />
         )}
         <div className="count" ref={count} aria-hidden="true" />
+        <div className="wrong" ref={wrong} data-testid="wrong" />
+        {report && <Report report={report} onLoop={(index) => changeLoop({ from: index, to: index })} />}
       </section>
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: マウスで押したあと、キー操作の先を譜面へ戻すだけ */}
       <div
-        className={`controls${transport.moving ? " playing" : ""}`}
+        className={`controls${transport.active ? " playing" : ""}`}
         onClick={(e) =>
-          e.detail > 0 && !(e.target as HTMLElement).closest("select") && stage.current?.focus()
+          e.detail > 0 &&
+          !(e.target as HTMLElement).closest("select, input[type=number]") &&
+          stage.current?.focus()
         }
       >
         <input
@@ -162,12 +228,16 @@ function Player({ title, score }: Loaded) {
           value={measure}
           onChange={(e) => toMeasure(Number(e.target.value))}
         />
+        <LoopBar count={measures.length} loop={loop} onChange={changeLoop} />
         <div className="row">
-          <button type="button" className="main" onClick={toggle}>
-            {transport.moving ? "一時停止" : "開始"}
+          <button type="button" className="main" onClick={toggle} disabled={preparing}>
+            {transport.active ? "一時停止" : "開始"}
           </button>
           <button type="button" onClick={() => transport.stop()}>
             最初へ
+          </button>
+          <button type="button" onClick={() => start(true)} disabled={preparing || transport.active}>
+            お手本
           </button>
           <span className="row">
             速度
@@ -201,17 +271,118 @@ function Player({ title, score }: Loaded) {
             </label>
           )}
         </div>
+        <div className="row">
+          <Choice
+            label="進み方"
+            value={options.mode}
+            options={PROGRESS}
+            onChange={(mode) => session.configure({ mode })}
+          />
+          <Choice
+            label="弾く手"
+            value={options.hands}
+            options={HANDS}
+            onChange={(hands) => configure({ hands })}
+          />
+          {options.hands !== "both" && (
+            <Check
+              label="もう片方を鳴らす"
+              checked={options.playOther}
+              onChange={(playOther) => configure({ playOther })}
+            />
+          )}
+          <span className="row">
+            <Check label="ループ" checked={loop !== null} onChange={toggleLoop} />
+            {loop && <LoopInputs loop={loop} count={measures.length} onChange={changeLoop} />}
+          </span>
+          <span className="row">
+            <Check
+              label="メトロノーム"
+              checked={options.metronome}
+              onChange={(metronome) => session.configure({ metronome })}
+            />
+            <input
+              type="range"
+              aria-label="メトロノームの音量"
+              min={0}
+              max={100}
+              step={5}
+              value={settings.clickVolume}
+              onChange={(e) => updateSettings({ clickVolume: Number(e.target.value) })}
+            />
+          </span>
+        </div>
       </div>
     </div>
   );
 }
 
-/** カウントインの残りの拍を、その曲の拍の単位で数える。 */
-function countText(transport: Transport, score: OpenedScore, beat: number): string {
-  if (transport.state !== "countIn") return "";
-  const start = transport.startBeat;
-  const meter = score.meters.findLast((m) => m.beat <= start + 1e-6);
-  return String(Math.max(1, Math.ceil((start - beat) / (meter ? pulseOf(meter) : 1) - 1e-6)));
+function Report({ report, onLoop }: { report: WaitReport; onLoop: (measureIndex: number) => void }) {
+  return (
+    <div className="report" role="status">
+      <p>
+        最後まで弾きました。間違えた音は{report.mistakes}回です。
+        {report.slow.length > 0 && "時間のかかった小節を選ぶと、そこだけを繰り返せます。"}
+      </p>
+      {report.slow.length > 0 && (
+        <div className="row">
+          {report.slow.map(({ measureIndex, waitedMs }) => (
+            <button key={measureIndex} type="button" onClick={() => onLoop(measureIndex)}>
+              {measureIndex + 1}小節（{(waitedMs / 1000).toFixed(1)}秒）
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LoopInputs({
+  loop,
+  count,
+  onChange,
+}: {
+  loop: MeasureRange;
+  count: number;
+  onChange: (loop: MeasureRange) => void;
+}) {
+  const field = (label: string, value: number, min: number, max: number, apply: (v: number) => void) => (
+    <input
+      type="number"
+      aria-label={label}
+      min={min + 1}
+      max={max + 1}
+      value={value + 1}
+      onChange={(e) => {
+        const next = Math.round(e.target.valueAsNumber) - 1;
+        if (next >= min && next <= max) apply(next);
+      }}
+    />
+  );
+  return (
+    <>
+      {field("ループの最初の小節", loop.from, 0, loop.to, (from) => onChange({ ...loop, from }))}〜
+      {field("ループの最後の小節", loop.to, loop.from, count - 1, (to) => onChange({ ...loop, to }))}
+      小節
+    </>
+  );
+}
+
+function Check({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="row">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {label}
+    </label>
+  );
 }
 
 function Choice<T extends string>({

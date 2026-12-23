@@ -66,7 +66,8 @@ export const rangeOf = ({ kind, profile }: Pick<DeviceState, "kind" | "profile">
 
 export async function initDevice(): Promise<void> {
   const [profile, settings] = await Promise.all([loadProfile(), loadSettings()]);
-  audio.setVolume(settings.volume);
+  applyVolumes(settings);
+  audio.setCalibration(profile?.audioCalibrationMs ?? 0);
   set({ profile, settings, ready: true });
   if (!profile) return;
   if (profile.port.id === VIRTUAL_PORT.id) return playOnScreen();
@@ -130,9 +131,24 @@ export async function loadPiano(): Promise<boolean> {
   }
 }
 
+function applyVolumes({ volume, clickVolume }: Settings) {
+  audio.setVolume(volume);
+  audio.setClickVolume(clickVolume);
+}
+
+/** 練習を始める前に呼ぶ。音が出せなくても練習はできるので、成否だけを返す。 */
+export async function prepareSound(piano: boolean): Promise<boolean> {
+  try {
+    await audio.resume();
+  } catch {
+    return false;
+  }
+  return piano ? loadPiano() : true;
+}
+
 export function updateSettings(change: Partial<Omit<Settings, "id">>): void {
   const settings = { ...get().settings, ...change };
-  audio.setVolume(settings.volume);
+  applyVolumes(settings);
   set({ settings });
   void saveSettings(settings);
 }
@@ -146,10 +162,19 @@ export async function saveProfile(measured: {
   const profile: DeviceProfile = {
     id: "default",
     ...measured,
-    // 校正はフェーズ3で加える。測り直しても、前の校正値は残す
+    // 測り直しても、前の校正値は残す
     audioCalibrationMs: get().profile?.audioCalibrationMs ?? 0,
     hasActiveSensing: hub.input instanceof WebMidiInput && hub.input.hasActiveSensing,
   };
   await storeProfile(profile);
   set({ profile });
+}
+
+export async function saveCalibration(audioCalibrationMs: number): Promise<void> {
+  const { profile } = get();
+  if (!profile) return;
+  const next = { ...profile, audioCalibrationMs };
+  await storeProfile(next);
+  audio.setCalibration(audioCalibrationMs);
+  set({ profile: next });
 }

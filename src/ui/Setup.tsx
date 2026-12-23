@@ -4,29 +4,30 @@ import { detectPort } from "../midi/detectPort.ts";
 import { judgeRange, STANDARD_76 } from "../midi/range.ts";
 import { MidiError, type MidiErrorCode, type MidiPort } from "../midi/types.ts";
 import { VIRTUAL_PORT } from "../midi/virtualInput.ts";
+import { Calibrate } from "./Calibrate.tsx";
 import {
   audio,
   connect,
   disconnect,
   getAccess,
   hub,
-  loadPiano,
   playOnScreen,
+  prepareSound,
   saveProfile,
   updateSettings,
   useDevice,
 } from "./device.ts";
 import { ErrorMessage, Troubleshooting } from "./Help.tsx";
 import { Keyboard } from "./Keyboard.tsx";
-import { navigate } from "./router.ts";
 
-type Step = "start" | "detect" | "range" | "touch" | "sound";
+type Step = "start" | "detect" | "range" | "touch" | "sound" | "timing";
 const STEPS: { id: Step; label: string }[] = [
   { id: "start", label: "接続" },
   { id: "detect", label: "確認" },
   { id: "range", label: "範囲" },
   { id: "touch", label: "強弱" },
   { id: "sound", label: "音" },
+  { id: "timing", label: "タイミング" },
 ];
 
 interface Source {
@@ -87,10 +88,11 @@ export function Setup() {
             virtual={virtual}
             onDone={async () => {
               await saveProfile({ ...source, lowestMidi: range.lowest, highestMidi: range.highest });
-              navigate("/");
+              setStep("timing");
             }}
           />
         )}
+        {step === "timing" && <Calibrate />}
         {virtual && step !== "start" && <Keyboard {...STANDARD_76} playable />}
       </section>
       {!virtual && <Troubleshooting />}
@@ -344,12 +346,14 @@ function Sound({ virtual, onDone }: { virtual: boolean; onDone: () => Promise<vo
   const [saveFailed, setSaveFailed] = useState(false);
 
   const play = async () => {
-    await audio.resume();
-    if (!(await loadPiano())) return;
+    if (!(await prepareSound(true))) {
+      // 音源は読めたのに鳴らせないなら、出力先の問題
+      if (useDevice.getState().audioStatus !== "failed") setProblem("app");
+      return;
+    }
     audio.stopAll();
-    [60, 64, 67, 72].forEach(
-      (midi, i) => void audio.start(midi, 80, { delay: 0.05 + i * 0.4, duration: 0.6 }),
-    );
+    const from = performance.now() + audio.latencyMs + 50;
+    [60, 64, 67, 72].forEach((midi, i) => void audio.playNote(midi, 80, from + i * 400, 600));
   };
   const finish = async () => {
     setSaving(true);
@@ -419,7 +423,7 @@ function Sound({ virtual, onDone }: { virtual: boolean; onDone: () => Promise<vo
       )}
       <div className="row">
         <button type="button" className="main" onClick={finish} disabled={saving}>
-          保存して終える
+          保存して次へ
         </button>
       </div>
     </>
